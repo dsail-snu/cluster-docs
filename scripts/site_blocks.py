@@ -285,7 +285,7 @@ def ssh_rate_rule(data, plain=False):
     v = rule_values(data, "ssh-rate")
     warn = int(v["ssh_rate_refuse_sessions"] * v["cluster_user_warn_fraction"])
     blocked, goes, told = (
-        ("막힌다", "간다", "DM으로 알린다") if plain else ("막힙니다", "갑니다", "DM으로 알려 드립니다")
+        ("차단된다", "늘어난다", "DM으로 알린다") if plain else ("차단됩니다", "늘어납니다", "DM으로 알려 드립니다")
     )  # fmt: skip
     window, refuse, block = v["ssh_rate_window_minutes"], v["ssh_rate_refuse_sessions"], v["ssh_rate_block_minutes"]
     if v["ssh_rate_mode"] != "refuse":  # warn: counted and told, nobody refused
@@ -294,9 +294,9 @@ def ssh_rate_rule(data, plain=False):
     # The DM comes from the usage report's few-minute round (deepops slurm-usage-report
     # --ssh), so it is neither instant nor a sure warning before a block.
     return (f"로그인 노드에 새 SSH 접속을 **{window}분 동안 {refuse}번** 열면, 그 뒤의 새 접속이 **{block}분** 동안 "
-            f"{blocked}. 막힌 동안에도 {window}분 동안 {refuse}번 넘게 계속 접속을 시도하면 {block}분씩 늘어나, "
-            f"처음 막힌 때부터 최대 **{v['ssh_rate_block_max_minutes']}분**까지 {goes}. "
-            f"{window}분 동안 {warn}번에 이르거나 막히면 몇 분 안에 {told}.\n")  # fmt: skip
+            f"{blocked}. 차단 중에도 {window}분 동안 {refuse}번 넘게 계속 접속을 시도하면 차단 시간이 {block}분씩 "
+            f"{goes}(처음 차단된 때부터 최대 **{v['ssh_rate_block_max_minutes']}분**). "
+            f"{window}분 동안 {warn}번에 도달하거나 차단되면 몇 분 안에 {told}.\n")  # fmt: skip
 
 
 WEEKDAYS = "월화수목금토일"
@@ -573,8 +573,8 @@ def bot(data, name):
         return (f"졸업 등으로 계정을 정리하실 때는 {cmd('leave')}로 신청해 주세요.\n" if on
                 else "졸업 등으로 계정을 정리하실 때는 관리자에게 알려 주세요.\n")  # fmt: skip
     if name == "data":
-        return (f"필요한 데이터를 받아 두는 신청은 {cmd('data')}로 하실 수 있습니다.\n" if on
-                else "필요한 데이터는 관리자에게 요청해 주세요.\n")  # fmt: skip
+        return (f"필요한 공유 데이터는 {cmd('data')}로 신청하실 수 있습니다.\n" if on
+                else "필요한 공유 데이터는 관리자에게 요청해 주세요.\n")  # fmt: skip
     raise SystemExit(f"unknown generated block: bot:{name}")
 
 

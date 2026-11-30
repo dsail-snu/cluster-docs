@@ -16,7 +16,7 @@
 한 잡 동안만 쓰는 파일을 둡니다.
 
 여러 사람이 함께 쓰는 데이터셋, 모델, 컨테이너 이미지는 <!-- BEGIN GENERATED: paths:shared_data -->`/home/shared/datasets`, `/home/shared/models`, `/home/shared/containers`<!-- END GENERATED: paths:shared_data -->에 있습니다(읽기 전용).
-<!-- BEGIN GENERATED: bot:data -->필요한 데이터를 받아 두는 신청은 `/cluster data`로 하실 수 있습니다.<!-- END GENERATED: bot:data -->
+<!-- BEGIN GENERATED: bot:data -->필요한 공유 데이터는 `/cluster data`로 신청하실 수 있습니다.<!-- END GENERATED: bot:data -->
 신청한 공유 데이터를 <!-- BEGIN GENERATED: policy:shared_stale_days -->60<!-- END GENERATED: policy:shared_stale_days -->일 동안 아무도 읽지 않으면 신청하신 분께 DM으로 알려 드리고, 그로부터 <!-- BEGIN GENERATED: policy:shared_grace_days -->14<!-- END GENERATED: policy:shared_grace_days -->일 뒤까지도 아무도 읽지 않으면 정리합니다. 쓰는 동안에는 따로 하실 일이 없고, 정리된 뒤에 다시 필요하면 같은 신청으로 다시 받으실 수 있습니다.
 
 ```bash
@@ -124,7 +124,7 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 - 파일 수 한도는 용량에 비례합니다(1 TB당 300만 개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
-- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 스크래치 파일<!-- END GENERATED: command:usage:disk:what -->.
+- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:disk:what -->.
   전체 현황은 Slack 디스크 리포트(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)에서 확인하세요.
 
 ### `/scratch`: 빠른 작업 공간

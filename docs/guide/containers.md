@@ -8,10 +8,10 @@ Docker/NGC 이미지를 **Slurm 잡 안에서** 실행하는 방법입니다.
 | Pyxis | Enroot를 `srun`/`sbatch`에 붙여 주는 Slurm 플러그인 |
 | Podman | root 권한 없이 이미지를 만들고 실행하는 도구 (잡 안에서 이미지를 빌드할 때) |
 
-Slurm 잡에서 컨테이너를 돌릴 때는 **Enroot와 Pyxis**를, 이미지를 직접 만들 때는 **Podman**을 이용해 주세요.
+Slurm 잡에서 컨테이너를 실행할 때는 **Enroot와 Pyxis**를, 이미지를 직접 만들 때는 **Podman**을 이용해 주세요.
 
-!!! question "왜 Docker가 아닌가요?"
-    여러 사람이 함께 쓰는 클러스터에서는 root 권한 없이 안전하게 컨테이너를 돌려야 합니다.
+!!! question "Docker를 쓰지 않는 이유"
+    여러 사람이 함께 쓰는 클러스터에서는 root 권한 없이 안전하게 컨테이너를 실행해야 합니다.
     Enroot는 root 권한 없이 사용자 네임스페이스(user namespace)로 동작하고, Pyxis는 Enroot를 Slurm 잡에
     연결해 줍니다.
 
@@ -84,7 +84,7 @@ Enroot 표기는 `<레지스트리>#<이미지>:<태그>` 입니다. 레지스�
 | `--container-entrypoint` / `--no-container-entrypoint` | 이미지의 ENTRYPOINT 실행 여부 |
 | `--container-writable` / `--container-readonly` | 컨테이너 파일시스템 쓰기 가능 여부 |
 
-!!! note "기본 동작은 클러스터마다 다릅니다"
+!!! note "클러스터별 기본 동작"
     홈 자동 마운트, ENTRYPOINT 실행 여부 같은 기본값은 클러스터 설정에 따라 다릅니다.
     원하는 동작이 있으면 위 옵션으로 명시하는 편이 안전합니다.
 
@@ -96,7 +96,7 @@ Enroot 표기는 `<레지스트리>#<이미지>:<태그>` 입니다. 레지스�
 
 ```bash
 --container-mounts=$HOME:$HOME                                  # 홈
---container-mounts=/scratch:/scratch                            # 스크래치
+--container-mounts=/scratch:/scratch                            # /scratch
 --container-mounts=$HOME/data:/data:ro                          # 읽기 전용, 다른 경로로
 --container-mounts=$HOME:$HOME,$HOME/data:/data:ro              # 여러 개는 쉼표로
 ```
@@ -105,7 +105,7 @@ Enroot 표기는 `<레지스트리>#<이미지>:<태그>` 입니다. 레지스�
 
 ---
 
-## 이미지 저장해 두고 재사용하기
+## 이미지 저장과 재사용
 
 잡마다 이미지를 새로 받으면 시작이 느립니다. 한 번 `.sqsh` 파일로 만들어 공유 스토리지에
 두고 재사용하세요.
@@ -148,7 +148,7 @@ srun --cpus-per-task=4 --time=01:00:00 \
 ### 노드 로컬 캐시
 
 Enroot는 런타임, 캐시, 데이터(이미지를 풀어 놓는 곳) 경로를 공유 스토리지(NFS)가 아니라 **각 노드의 로컬 디스크**에
-사람마다 따로 둡니다. 이미지를 풀 때는 작은 파일을 많이 읽고 쓰므로, 공유 스토리지에 두면 모두가 느려지기 때문입니다.
+사용자마다 따로 둡니다. 이미지를 풀 때는 작은 파일을 많이 읽고 쓰므로, 공유 스토리지에 두면 모두가 느려지기 때문입니다.
 
 - 노드 로컬 데이터는 노드마다 따로 있고 잡이 끝나면 지워질 수 있습니다. 보관용으로 쓰지 마세요.
 - 보관하고 싶은 이미지는 **`.sqsh` 파일로 만들어 `/home`이나 `/scratch`에** 두세요.
@@ -196,7 +196,7 @@ machine <레지스트리 주소> login <사용자명> password <토큰>
 |---|---|
 | 컨테이너 안에서 GPU가 안 보임 | `--gres=gpu:<GPU 타입>:N`으로 GPU를 요청했는지 확인. 할당된 GPU만 보입니다 |
 | 홈이 안 보임 | `--container-mounts=$HOME:$HOME` 또는 `--container-mount-home` 추가 |
-| 스크래치 데이터가 안 보임 | `--container-mounts=/scratch:/scratch` 추가 |
+| /scratch 데이터가 안 보임 | `--container-mounts=/scratch:/scratch` 추가 |
 | 이미지 받기가 느림 | 한 번 `.sqsh`로 저장한 뒤 재사용 |
 | 내 명령 대신 다른 것이 실행됨 | 이미지 ENTRYPOINT 때문일 수 있습니다. `--no-container-entrypoint` 추가 |
 | 인증 오류(401, unauthorized) | `~/.credentials` 가 아니라 `~/.config/enroot/.credentials` 인지, `machine` 주소와 권한(`600`)이 맞는지 확인 |
@@ -204,7 +204,7 @@ machine <레지스트리 주소> login <사용자명> password <토큰>
 
 ---
 
-## 더 읽기
+## 참고 문서
 
 - Enroot 공식 문서: <https://github.com/NVIDIA/enroot>
 - Pyxis 공식 문서: <https://github.com/NVIDIA/pyxis>

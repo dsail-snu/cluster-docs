@@ -242,11 +242,11 @@ def submit_refusals(data):
                    "내 잡 수는 `squeue --me -h -r | wc -l`로 봅니다.\n")  # fmt: skip
     if p.get("submit_holds"):
         out.append(f"### `{m['hold_ended']}`\n\n"
-                   "소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 그대로 돌고, 로그인은 메시지에 적힌 날까지 할 수 있으니 "
+                   "소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 그대로 실행되고, 로그인은 메시지에 적힌 날짜까지 할 수 있으니 "
                    "그 전에 파일을 옮겨 주세요. 기간이 잘못되었다면 관리자에게 알려 주세요.\n")  # fmt: skip
         if p.get("submit_holds_disk") and active(data, "disk"):
             out.append(f"### `{m['hold_disk']}`\n\n"
-                       "메시지에 적힌 곳에서 용량이나 파일 수가 한도에 닿아, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 파일을 더 쓸 수도 없습니다. "
+                       "메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 파일을 더 쓸 수도 없습니다. "
                        f"{command(data, 'usage disk')}로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, "
                        "곧 다시 제출할 수 있습니다. 실행 중인 잡은 그대로 실행됩니다.\n")  # fmt: skip
     return "\n".join(out) or "\n"
@@ -381,9 +381,9 @@ def service(data, name):
         if not svc["job_notices"]:
             return "잡에 `--mail-type`을 적더라도 알림은 보내지 않습니다.\n"
         mute = " 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다." if svc["bot"] else ""
-        return ("잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 적은 일(시작, 끝, 실패 등)이 생길 때 잡의 주인에게 "
+        return ("잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 지정한 이벤트(시작, 종료, 실패 등)가 생길 때 잡 소유자에게 "
                 "Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 되고, 적으시더라도 "
-                f"알림은 잡의 주인에게 갑니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다.{mute}\n")
+                f"알림은 잡 소유자에게 갑니다. 짧은 시간 안의 여러 알림은 한 메시지로 묶어 드립니다.{mute}\n")
     raise SystemExit(f"unknown generated block: service:{name}")
 
 
@@ -490,9 +490,9 @@ def commands_table(data):
 # text, never a mention; each person is told by DM (owner decision 12, 2026-11-28).
 REPORTS = {
     "usage": ("GPU 사용 현황", "그날 누가 어떤 GPU를 쓰는지와 남은 GPU. 하루 한 메시지를 매시간 갱신하고, 그 시간의 "
-              f"{IDLE_JOB}, 자동 취소, I/O 과다는 스레드에 적습니다. 자정이 지나면 그날의 일간 GPU 사용으로 바뀝니다"),
+              f"{IDLE_JOB}, 자동 취소, 공유 스토리지 부하는 스레드에 적습니다. 자정이 지나면 그날의 요약으로 바뀝니다"),
     "weekly": ("주간 GPU 사용", "지난 한 주 GPU시간 상위와 GPU 유휴 시간 상위"),
-    "disk": ("디스크 사용량", "공간별 사용량, 경고 수준 초과 사용량, 여유 공간이 부족할 때 많이 쓰는 사용자"),
+    "disk": ("디스크 사용량", "공간별 사용량, 경고 수준 초과 사용량, 여유 공간 부족 시 사용량 상위 사용자"),
 }
 
 

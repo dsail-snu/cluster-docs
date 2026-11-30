@@ -1,6 +1,6 @@
 # Slurm 레퍼런스
 
-[Slurm 기초](../start/slurm-basics.md)를 넘어, 클러스터가 잡을 **어떻게 배정하고, 줄 세우고, 선점하는지** 정리한 참고 문서입니다.
+[Slurm 기초](../start/slurm-basics.md)를 넘어, 클러스터가 잡을 **어떻게 할당하고, 우선순위를 정하고, 선점하는지** 정리한 참고 문서입니다.
 구체적인 값(QoS 이름, 한도, 가중치)은 클러스터마다 다르고 바뀔 수 있으므로, 문서 대신 아래 명령으로 **직접 확인**하세요.
 
 ## 명령어 전체
@@ -26,14 +26,14 @@
 <!-- BEGIN GENERATED: commands:table -->
 | 명령 | 내용 |
 |---|---|
-| `qos` | 내가 잡을 낼 수 있는 QoS |
-| `sq` | 큐, 누가 무엇을 쓰는지, 파티션별 남은 자원 |
-| `usage` | 경고, 한도, 취소가 있는 규칙마다 내 현황 |
-| `usage gpu` | 잡이 GPU를 실제로 얼마나 썼는지: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡) |
-| `usage disk` | 내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리될 스크래치 파일 |
-| `usage io` | 내 잡과 로그인의 I/O, 내 노드가 공유 스토리지에 거는 부하, 알림 여부 |
-| `usage submit` | 새 잡이 거부될지와 그 이유: 제출 잡 한도, 제출 보류 |
-| `usage login-node` | 이 로그인 노드에서 내 CPU, 메모리, 프로세스 수와 한 사람당 한도 |
+| `qos` | 잡 제출에 쓸 수 있는 내 QoS |
+| `sq` | 큐, 사용자별 사용 자원, 파티션별 남은 자원 |
+| `usage` | 규칙별 내 현황 (경고, 한도, 취소) |
+| `usage gpu` | 잡의 실제 GPU 사용: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡) |
+| `usage disk` | 내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 스크래치 파일 |
+| `usage io` | 내 잡과 로그인 노드 세션의 I/O, 내 노드의 공유 스토리지 부하, 알림 여부 |
+| `usage submit` | 새 잡 거부 여부와 이유: 제출 잡 한도, 제출 보류 |
+| `usage login-node` | 이 로그인 노드의 내 CPU, 메모리, 프로세스 수와 사용자별 자원 한도 |
 <!-- END GENERATED: commands:table -->
 
 최신 옵션은 각 명령의 `--help`로 확인하세요.
@@ -182,10 +182,10 @@ QoS(Quality of Service)는 잡의 **우선순위, 한도, 선점 권한**을 정
 
 ### 등급
 
-| 등급 | 누가 쓰나 | 특징 |
+| 등급 | 대상 | 특징 |
 |---|---|---|
 | **기본 QoS** | 모든 사용자 | `--qos` 를 생략하면 이것으로 제출됩니다. 남는 자원을 쓰는 대신 **선점될 수 있습니다**. 실행 시간 한도가 있습니다 |
-| **팀 QoS** | 팀마다 하나 | 우선순위가 높고, **팀 몫의 GPU 안에서** 기본 QoS 잡을 밀어내고 먼저 돕니다 |
+| **팀 QoS** | 팀마다 하나 | 우선순위가 높고, **팀 몫의 GPU 안에서** 기본 QoS 잡을 밀어내고 먼저 실행됩니다 |
 
 이 밖에 운영자의 긴급 대응용 QoS가 있을 수 있습니다. 정확한 이름, 몫, 한도는 바뀔 수 있어 문서에 적지 않습니다. **`qos` 로 확인하세요.**
 
@@ -230,7 +230,7 @@ sbatch --qos=<팀 QoS> job.sbatch    # --qos 생략 시 기본 QoS
 | 요소 | 의미 |
 |---|---|
 | **QoS** | 가장 큰 비중. 팀 QoS 잡이 기본 QoS 잡보다 앞섭니다 |
-| **Fairshare** | 최근에 적게 쓴 사람을 우대. 많이 쓸수록 점수가 내려가고, 시간이 지나면 서서히 회복됩니다 |
+| **Fairshare** | 최근 사용량이 적은 사용자 우대. 많이 쓸수록 점수가 내려가고, 시간이 지나면 서서히 회복됩니다 |
 
 요소별 가중치와 회복 속도(반감기)는 클러스터 설정입니다. 확인하려면:
 
@@ -243,7 +243,7 @@ scontrol show config | grep -i '^Priority'
 스케줄러는 **Backfill** 방식입니다. 앞에 선 잡이 자원을 기다리는 동안, 스케줄러는 지금 빈 자원에 들어가는 작은 잡이나 짧은 잡을 먼저 실행합니다. 단, 앞 잡의 시작이 늦어지지 않을 때만 그렇게 합니다.
 **`--time` 을 현실적으로 짧게 적으면 backfill로 더 빨리 시작**될 수 있습니다.
 
-### 내 위치 확인
+### 내 잡의 우선순위 확인
 
 ```bash
 sprio -j <JOBID> -l      # 대기 중인 잡 하나의 우선순위 구성
@@ -265,7 +265,7 @@ sreport cluster AccountUtilizationByUser start=<YYYY-MM-DD> -t hours
 
 ## 선점
 
-### 누가 누구를 선점하나
+### 선점 관계
 
 - **팀 QoS는 기본 QoS를 선점**합니다.
 - 같은 등급끼리는 서로 선점하지 않습니다.
@@ -273,14 +273,14 @@ sreport cluster AccountUtilizationByUser start=<YYYY-MM-DD> -t hours
 
 Slurm은 "이 QoS가 무엇을 선점하는지"만 기록하고, "무엇에 선점당하는지"는 보여 주지 않습니다. **`qos` 는 두 방향(`PREEMPTS`, `PREEMPTED BY`)을 모두 정리해 보여 줍니다.** 실제 관계는 항상 `qos` 로 확인하세요.
 
-### 선점되면 일어나는 일
+### 선점 시 처리 과정
 
 1. 잡의 모든 프로세스에 곧바로 **SIGTERM** 이 옵니다. 최소 실행 시간을 보장하지 않으므로 막 시작한 잡도 선점될 수 있습니다.
-2. 유예 시간(`GraceTime`) 동안 잡은 계속 돌 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
+2. 유예 시간(`GraceTime`) 동안 잡은 계속 실행될 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
 3. 유예가 끝나면 Slurm이 잡을 끝내고, 그래도 남은 프로세스는 `KillWait` 뒤 **SIGKILL** 로 종료됩니다. 선점부터 SIGKILL까지 최대 <!-- BEGIN GENERATED: slurm:sigkill_after_seconds -->240<!-- END GENERATED: slurm:sigkill_after_seconds -->초입니다.
 4. 배치 잡은 **requeue** 됩니다. 큐로 돌아가 다시 실행되고, 잡이 체크포인트에서 이어 가도록 짜여 있으면 거기서 이어 갑니다.
 
-유예 시간 안에 체크포인트를 저장하세요. 선점에는 `SIGTERM`을 잡아(아래) 대비하고, 시간 제한에는 `sbatch --signal`로 미리 신호를 받아 대비합니다. 다시 시작한 잡은 그 체크포인트에서 이어 돌면 됩니다.
+유예 시간 안에 체크포인트를 저장하세요. 선점에는 `SIGTERM`을 처리해(아래) 대비하고, 시간 제한에는 `sbatch --signal`로 미리 신호를 받아 대비합니다. 다시 시작한 잡은 그 체크포인트에서 이어서 실행하면 됩니다.
 
 ### 유예 시간 활용: SIGTERM 처리
 
@@ -288,18 +288,18 @@ Slurm은 "이 QoS가 무엇을 선점하는지"만 기록하고, "무엇에 선�
 trap 'touch /scratch/$USER/ckpt.request' TERM
 ```
 
-!!! warning "`--signal` 은 선점에는 오지 않습니다"
-    `--signal=B:USR1@120` 같은 옵션은 잡의 **시간 제한**을 기준으로 발동합니다. 선점된 잡은 시간 제한에 도달하지 않으므로 이 시그널을 받지 못합니다.
+!!! warning "선점 시 `--signal` 미전송"
+    `--signal=B:USR1@120` 같은 옵션은 잡의 **시간 제한**을 기준으로 발동합니다. 선점된 잡은 시간 제한에 도달하지 않으므로 이 신호를 받지 못합니다.
     (클러스터가 `PreemptParameters=send_user_signal` 을 켜 둔 경우는 예외입니다.)
     시간 제한에는 `--signal` 로, 선점에는 `TERM` 트랩으로 대비합니다. 둘 다 대비하려면 `trap <명령> USR1 TERM` 을 쓰세요.
 
-트랩은 마지막 순간에 쓰는 비상 수단일 뿐입니다. **체크포인트를 주기적으로 남기고, 재시작하면 이어서 돌도록** 짜는 것이 근본 대책입니다. -> [스토리지 가이드](../guide/storage.md), [잡 레시피](../guide/job-recipes.md)
+트랩은 마지막 순간에 쓰는 비상 수단일 뿐입니다. **체크포인트를 주기적으로 남기고, 재시작하면 이어서 실행되도록** 짜는 것이 근본 대책입니다. -> [스토리지 가이드](../guide/storage.md), [잡 레시피](../guide/job-recipes.md)
 
 ### 인터랙티브 잡: 재시작 없음
 
-`srun --pty`, `salloc` 은 requeue할 수 없으므로 선점되면 **그냥 취소**됩니다. 잃으면 곤란한 작업은 배치 잡으로 돌리세요.
+`srun --pty`, `salloc` 은 requeue할 수 없으므로 선점되면 **그냥 취소**됩니다. 잃으면 곤란한 작업은 배치 잡으로 실행하세요.
 
-!!! tip "갑자기 `PD` 로 돌아간 잡"
+!!! tip "실행 중 `PD` 전환"
     실행 중이던 잡이 갑자기 `PD`(pending)로 돌아갔다면 선점됐을 수 있습니다.
     `sacct -D -j <JOBID> --format=JobID,State,Reason,Elapsed` 로 확인하면 `PREEMPTED` 뒤에 같은 JobID로 새 시도가 붙어 있습니다.
     `-D`(`--duplicates`)가 없으면 `sacct`는 가장 최근 시도만 보여 줍니다.
@@ -327,7 +327,7 @@ GPU 타입 이름은 `sq` 또는 `sinfo -o "%G"` 로 확인합니다.
 ### 자동 할당: GPU 수에 비례하는 CPU와 메모리
 
 GPU 잡의 **CPU와 메모리는 요청한 GPU 수에 비례해** 자동으로 정해집니다 (`DefCpuPerGPU`, `DefMemPerCPU`). 노드마다 GPU 한 장에 딸린 CPU와 메모리가 넉넉하게 정해져 있습니다.
-GPU 잡은 이 값을 바꿀 수 없습니다. 더 많이 잡으면 그 노드에 남은 GPU에 줄 CPU나 메모리가 모자라 그 GPU가 놀게 되기 때문입니다.
+GPU 잡은 이 값을 바꿀 수 없습니다. 더 많이 잡으면 그 노드에 남은 GPU에 줄 CPU나 메모리가 모자라 그 GPU를 아무도 쓰지 못하기 때문입니다.
 
 GPU 한 장당 몫은 노드 크기에 따라 다를 수 있습니다. 실제로 받은 양은 이렇게 확인합니다.
 
@@ -397,7 +397,7 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 --time=D-HH:MM:SS                최대 실행 시간 (짧게 적을수록 backfill에 유리)
 --dependency=afterok:JOBID       선행 잡이 성공한 뒤 시작
 --array=A-B%C                    배열 잡 (동시 C개)
---signal=B:USR1@120              시간 제한 전에 시그널 받기 (선점에는 오지 않음 -> TERM 트랩)
+--signal=B:USR1@120              시간 제한 전에 신호 받기 (선점에는 오지 않음 -> TERM 트랩)
 
 # 입출력, 실행
 --output=PATTERN --error=PATTERN %x 잡 이름, %j 잡 ID, %N 노드, %a 배열 인덱스
@@ -409,7 +409,7 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 --container-image=  --container-mounts=  --container-workdir=
 ```
 
-잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 적은 일(시작, 끝, 실패 등)이 생길 때 잡의 주인에게 Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 되고, 적으시더라도 알림은 잡의 주인에게 갑니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
+잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 지정한 이벤트(시작, 종료, 실패 등)가 생길 때 잡 소유자에게 Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 되고, 적으시더라도 알림은 잡 소유자에게 갑니다. 짧은 시간 안의 여러 알림은 한 메시지로 묶어 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
 
 `--time` 이 파티션 상한보다 길면 제출은 되지만 `PartitionTimeLimit` 사유로 시작하지 못하고 계속 대기합니다. 상한은 `qos` 와 `scontrol show partition` 으로 확인하세요.
 컨테이너 옵션은 [컨테이너 가이드](../guide/containers.md)를 보세요.
@@ -433,8 +433,8 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 | `SLURM_PROCID` / `SLURM_LOCALID` | 분산 실행 시 전역, 로컬 랭크 |
 | `SLURM_SUBMIT_DIR` | 제출한 디렉터리 |
 
-## 더 읽기
+## 참고 문서
 
 - 컨테이너 -> [컨테이너 가이드](../guide/containers.md)
 - 모듈, CUDA -> [소프트웨어 모듈](../guide/modules.md)
-- 문제 해결 -> [트러블슈팅](../guide/troubleshooting.md)
+- 문제 해결 -> [문제 해결](../guide/troubleshooting.md)

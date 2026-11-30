@@ -110,7 +110,7 @@ class ParseTests(unittest.TestCase):
             {"type": "text", "text": "."},
         ])
         self.assertEqual(invite, {"type": "rich_text_section", "elements": [
-            {"type": "text", "text": "\n"}, {"type": "text", "text": "궁금한 점은 #help 채널에 편하게 남겨 주세요."}]})
+            {"type": "text", "text": "\n"}, {"type": "text", "text": "질문: #help 채널"}]})
         wrapped = GOOD.replace("요약 **강조**와", "요약\n  **강조**와")
         b = notices.blocks(notices.parse("docs/news/posts/2026-11-19-docs-site.md", wrapped), "https://x.example/docs/", "#help")
         self.assertEqual(len(b[1]["elements"][0]["elements"]), 1, "a wrapped item stays one item")
@@ -241,7 +241,7 @@ class GitTests(unittest.TestCase):
         self.assertTrue(n["text"])
         self.assertEqual(n["blocks"][0]["type"], "header")
         self.assertEqual(n["blocks"][1]["type"], "rich_text")
-        self.assertIn("#help 채널에 편하게 남겨 주세요.", json.dumps(n["blocks"][1], ensure_ascii=False))
+        self.assertIn("질문: #help 채널", json.dumps(n["blocks"][1], ensure_ascii=False))
         self.assertNotIn('"mrkdwn"', json.dumps(n["blocks"][:2]))
         self.assertEqual(doc["pins_max"], notices.PINS_MAX)
         self.assertEqual(n["pin_until"], f"{notices.parse(notices.POSTS + '/2026-11-19-docs-site.md', GOOD).pin_until:%Y-%m-%d}")

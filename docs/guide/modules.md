@@ -23,7 +23,7 @@ module spider cuda           # 검색 (다른 모듈에 딸린 것까지)
 module show cuda/<버전>      # 이 모듈이 어떤 환경 변수를 바꾸는지
 ```
 
-| 명령 | 언제 쓰나 |
+| 명령 | 용도 |
 |---|---|
 | `module avail` | 무엇이 설치되어 있는지 볼 때 |
 | `module load` / `unload` | 쓰거나 뺄 때 |
@@ -41,7 +41,7 @@ module show cuda/<버전>      # 이 모듈이 어떤 환경 변수를 바꾸는
 
 CUDA는 두 부분으로 나뉩니다.
 
-| 구성 | 어디서 오나 | 확인 |
+| 구성 | 출처 | 확인 |
 |---|---|---|
 | NVIDIA 드라이버 | 시스템에 설치됨 | `nvidia-smi` (계산 노드의 잡 안에서) |
 | CUDA 툴킷 (`nvcc` 등) | Lmod 모듈 또는 컨테이너 | `module avail cuda` |
@@ -63,7 +63,7 @@ nvcc --version               # 로드된 버전 확인
 
 !!! tip "로그인 노드에서 `nvidia-smi`가 안 될 때"
     로그인 노드나 SSH 세션에서는 GPU가 보이지 않을 수 있습니다. GPU는 잡 안에서 확인하세요.
-    ([첫 잡 제출](../start/first-job.md))
+    ([첫 GPU 잡 실행](../start/first-job.md))
 
 ---
 
@@ -89,11 +89,11 @@ uv run python train.py        # 프로젝트 환경으로 실행 (활성화가 �
 
 | 상황 | 방법 |
 |---|---|
-| PyTorch, TensorFlow만 쓴다 | pip 휠에 CUDA 런타임이 들어 있어 보통 `module load cuda`가 필요 없습니다 (드라이버만 맞으면 됨) |
-| 직접 CUDA 코드를 컴파일한다 (custom 커널 등) | `module load cuda/<버전>`으로 `nvcc`를 맞춥니다 |
-| 홈 용량이 부족하다 | `uv cache prune`으로 쓰지 않는 캐시를 정리. 용량 확인은 [스토리지](storage.md) |
-| 환경을 다른 곳에서 재현하고 싶다 | `pyproject.toml`과 `uv.lock`을 함께 두면 `uv sync`로 똑같이 만듭니다 |
-| 이미 conda 환경이 있다 | 그대로 써도 됩니다. 새 프로젝트는 uv로 시작하는 것을 권장합니다 |
+| PyTorch, TensorFlow만 사용 | pip 휠에 CUDA 런타임이 들어 있어 보통 `module load cuda`가 필요 없습니다 (드라이버만 맞으면 됨) |
+| CUDA 코드 직접 컴파일 (custom 커널 등) | `module load cuda/<버전>`으로 `nvcc`를 맞춥니다 |
+| 홈 용량 부족 | `uv cache prune`으로 쓰지 않는 캐시를 정리. 용량 확인은 [스토리지](storage.md) |
+| 다른 곳에서 환경 재현 | `pyproject.toml`과 `uv.lock`을 함께 두면 `uv sync`로 똑같이 만듭니다 |
+| 기존 conda 환경 | 그대로 써도 됩니다. 새 프로젝트는 uv로 시작하는 것을 권장합니다 |
 
 ---
 
@@ -142,7 +142,7 @@ uv run python train.py
 
 ---
 
-## 더 읽기
+## 참고 문서
 
 - Lmod 사용자 가이드: <https://lmod.readthedocs.io/>
 - 환경을 통째로 가져오기 -> [컨테이너](containers.md)

@@ -45,7 +45,7 @@ python train.py --epochs 50
 mkdir -p logs && sbatch train.sbatch
 ```
 
-!!! tip "`--time`은 적는 편이 유리합니다"
+!!! tip "`--time` 지정 권장"
     생략하면 QoS의 최대 실행 시간이 적용됩니다. 필요한 만큼 적으면 backfill 덕분에
     더 빨리 시작될 수 있습니다. 최대 실행 시간은 `qos`로 확인하세요.
 
@@ -142,9 +142,9 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
 exit          # 끝나면 반드시 빠져나와 GPU를 반납합니다
 ```
 
-### 짧은 실행을 반복할 때: 한 번 잡고 그 안에서 반복
+### 짧은 실행 반복: 할당 하나로 반복 실행
 
-반복 실행이 필요하면 GPU를 **한 번만** 잡고 그 안에서 반복하세요. 디버깅하며 짧은 잡을 `<팀 QoS>`로 계속 새로 내면,
+반복 실행이 필요하면 GPU를 **한 번만** 할당받고 그 안에서 반복하세요. 디버깅하며 짧은 잡을 `<팀 QoS>`로 계속 새로 내면,
 낼 때마다 다른 사람의 기본 QoS 잡을 선점할 수 있습니다. 선점된 잡은 처음부터 다시 실행됩니다.
 
 ```bash
@@ -154,7 +154,7 @@ srun --jobid=<JOBID> --overlap python train.py --epochs 1
 ```
 
 `/home`은 모든 노드가 공유하므로, 로그인 노드에서 고친 코드가 계산 노드에서도 바로 보입니다.
-할당은 아무것도 돌리지 않을 때도 GPU를 계속 잡고 있습니다. **끝나면 바로** `exit`(salloc 터미널) 또는
+할당은 실행 중인 명령이 없어도 GPU를 계속 점유합니다. **끝나면 바로** `exit`(salloc 터미널) 또는
 `scancel <JOBID>`로 반납하세요.
 
 ### 이미 실행 중인 내 잡의 노드에 들어가기
@@ -202,7 +202,7 @@ jupyter lab --no-browser --ip=0.0.0.0 --port=${PORT}
 
 ## 배열 잡
 
-같은 스크립트를 인자만 바꿔 여러 번 돌릴 때(하이퍼파라미터 스윕 등) 씁니다.
+같은 스크립트를 인자만 바꿔 여러 번 실행할 때(하이퍼파라미터 스윕 등) 씁니다.
 태스크 하나하나가 별개의 잡처럼 자원을 할당받아 실행됩니다.
 
 ```bash
@@ -254,7 +254,7 @@ sbatch --dependency=afterok:$TRAIN eval.sbatch
 기본 QoS 잡은 [선점](../reference/slurm.md#선점)될 수 있고, 긴 학습은 실행 시간 한도에
 걸릴 수 있습니다. 두 경우 잡이 받는 신호가 다릅니다.
 
-| 상황 | 받는 신호 | 다시 큐로 |
+| 상황 | 받는 신호 | requeue |
 |---|---|---|
 | 선점 | 곧바로 `SIGTERM`, 유예 시간(아래 참고) 뒤 종료 | `--requeue`면 Slurm이 자동으로 |
 | 시간 만료 직전 | `--signal`로 지정한 신호 (아래는 `USR1`) | 스크립트가 직접 `scontrol requeue` |
@@ -283,7 +283,7 @@ on_usr1() {
     wait "$PID" || true
     scontrol requeue "$SLURM_JOB_ID"
 }
-# 선점: 학습 프로세스도 SIGTERM을 받으므로 저장이 끝나길 기다림 (재큐는 Slurm이 함)
+# 선점: 학습 프로세스도 SIGTERM을 받으므로 저장이 끝나길 기다림 (requeue는 Slurm이 함)
 on_term() {
     echo "TERM received (preempted), waiting for checkpoint"
     wait "$PID" || true
@@ -345,8 +345,8 @@ srun --container-image=nvcr.io#nvidia/pytorch:<태그> \
 
 ## 서버형 잡 (vLLM 등)
 
-!!! warning "요청을 기다리는 서버도 GPU 점유입니다"
-    요청을 기다리는 vLLM 서버는 요청이 없을 때도 GPU를 잡고 있으므로, 규정상 **GPU를 점유하는 세션**입니다.
+!!! warning "추론 서버의 GPU 점유"
+    요청을 기다리는 vLLM 서버는 요청이 없을 때도 GPU를 점유하므로, 규정상 **GPU를 점유하는 세션**입니다.
     `<팀 QoS>`로 실행하고, 다 쓰면 즉시 종료하세요.
 
 ```bash

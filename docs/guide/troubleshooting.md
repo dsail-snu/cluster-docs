@@ -31,10 +31,10 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 ### 로그인 노드가 느리거나 내 프로세스가 죽어요
 
-<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업을 돌렸다면 이 한도에 걸린 것이니,
-**연산은 Slurm으로 계산 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
+<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업을 실행했다면 이 한도에 걸린 것이니,
+**연산은 Slurm으로 계산 노드에 제출**하세요. -> [첫 GPU 잡 실행](../start/first-job.md)
 
-## 잡이 안 돌 때 (Pending)
+## 잡이 시작되지 않을 때 (Pending)
 
 `squeue --me`의 `NODELIST(REASON)` 열이나 `sq`에 대기 사유가 나옵니다.
 
@@ -72,11 +72,11 @@ QoS와 우선순위의 배경은 [Slurm 레퍼런스](../reference/slurm.md#qos)
 
 ### `Your membership ended on`
 
-소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 그대로 돌고, 로그인은 메시지에 적힌 날까지 할 수 있으니 그 전에 파일을 옮겨 주세요. 기간이 잘못되었다면 관리자에게 알려 주세요.
+소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 그대로 실행되고, 로그인은 메시지에 적힌 날짜까지 할 수 있으니 그 전에 파일을 옮겨 주세요. 기간이 잘못되었다면 관리자에게 알려 주세요.
 
 ### `Your disk use on`
 
-메시지에 적힌 곳에서 용량이나 파일 수가 한도에 닿아, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 파일을 더 쓸 수도 없습니다. `usage disk`로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, 곧 다시 제출할 수 있습니다. 실행 중인 잡은 그대로 실행됩니다.
+메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 파일을 더 쓸 수도 없습니다. `usage disk`로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, 곧 다시 제출할 수 있습니다. 실행 중인 잡은 그대로 실행됩니다.
 <!-- END GENERATED: submit:refusals -->
 
 ### `Requested node configuration is not available`
@@ -87,7 +87,7 @@ QoS와 우선순위의 배경은 [Slurm 레퍼런스](../reference/slurm.md#qos)
 ### `Invalid qos specification`, `Invalid account`
 
 쓸 수 없는 QoS나 계정을 지정했습니다. `qos`로 내가 쓸 수 있는 QoS를 확인하세요.
-우선순위가 높은 QoS는 **본인 팀 것**(`<팀 QoS>`)만 쓸 수 있습니다.
+팀 QoS는 **본인 팀 것**(`<팀 QoS>`)만 쓸 수 있습니다.
 
 ### `Invalid generic resource (gres) specification`
 
@@ -118,7 +118,7 @@ GPU 타입 문자열을 확인하세요. 유효한 값은 `sinfo -o "%G"` 또는
 
 ### 잡이 갑자기 다시 큐로 돌아갔어요 (REQUEUE)
 
-우선순위가 더 높은 잡에 **선점**됐습니다. 기본 QoS로 제출한 잡은 `<팀 QoS>` 잡에 밀릴 수 있습니다.
+팀 QoS 잡에 **선점**됐습니다. 기본 QoS로 제출한 잡은 `<팀 QoS>` 잡에 밀릴 수 있습니다.
 
 ```bash
 sacct -D -j <JOBID> --format=JobID,State,Reason,Elapsed   # PREEMPTED 이면 선점 (-D: 다시 큐에 들어가기 전 기록까지)
@@ -161,7 +161,7 @@ export RAY_TMPDIR=/tmp/ray-$SLURM_JOB_ID      # ray.init(), ray start 가 이 �
 ### 파티션, CPU, 메모리를 꼭 지정해야 하나요?
 
 GPU 잡은 **GPU 타입과 개수만** 지정하면 됩니다. 맞는 파티션으로 자동으로 보내지고 CPU, 메모리도
-GPU 수에 맞춰 할당됩니다. GPU 잡에 메모리를 적으면 제출이 거부됩니다. CPU 전용 잡은 CPU 수만 필요한 만큼 주세요.
+GPU 수에 맞춰 할당됩니다. GPU 잡에 메모리를 적으면 제출이 거부됩니다. CPU 전용 잡은 CPU 수만 필요한 만큼 지정하세요.
 -> [자동 할당과 라우팅](../reference/slurm.md#자동-할당과-라우팅)
 
 ### 어떤 GPU 타입을 써야 하나요?
@@ -181,7 +181,7 @@ sreport cluster AccountUtilizationByUser start=<시작 날짜> -t hours   # 기�
 
 ### Jupyter, 인터랙티브 셸, 띄워 둔 추론 서버도 규제 대상인가요?
 
-네. GPU를 언제 쓸지 사용자가 직접 정한다면 모두 **GPU 점유 세션**이고, 그 규칙을 따릅니다.
+네. GPU를 언제 쓸지 사용자가 직접 정한다면 모두 **GPU를 점유하는 세션**이고, 그 규칙을 따릅니다.
 `<팀 QoS>`로 제출하고, 다 쓰면 바로 종료하세요. -> [GPU 점유 규정](../policy/rules.md#디버깅)
 
 ### AI 에이전트로 잡 제출이나 SSH를 해도 되나요?

@@ -23,20 +23,20 @@
 | `/cluster join` | 클러스터 계정 신청 |
 | `/cluster leave` | 계정 정리 신청 (졸업 등) |
 | `/cluster unban` | 로그인 실패로 차단된 IP 주소의 차단 해제 신청 |
-| `/cluster project` | 공동작업 폴더 만들기 (홈 탭에서 관리) |
+| `/cluster project` | 공동작업 폴더 생성 (관리: 홈 탭) |
 | `/cluster data` | 공유 데이터(데이터셋, 모델, 컨테이너 이미지) 신청 |
-| `/cluster usage` | 규칙마다 내 현황 (로그인 노드의 usage 명령과 같은 숫자, 로그인 노드 한도만 빼고) |
-| `/cluster help` | 이 안내 |
+| `/cluster usage` | 규칙별 내 현황 (로그인 노드의 `usage`와 같은 내용) |
+| `/cluster help` | 명령 목록 |
 
 관리자가 승인하면 봇이 DM으로 알려 드립니다. 봇의 홈 탭에서 내 신청과 공동작업 폴더를 보실 수 있습니다.
 <!-- END GENERATED: bot:section -->
 
-## 문의할 때 함께 적을 것
+## 문의 시 포함 항목
 
 - **잡 ID** (`JOBID`)
-- **언제** 일어났는지 (시각)
+- **발생 시각**
 - **정확한 오류 메시지** (요약하지 말고 그대로 복사)
-- **무엇을 시도했는지** (실행한 명령, 바꿔 본 것)
+- **시도한 방법** (실행한 명령, 바꾼 설정)
 
 ```bash
 scontrol show job <JOBID>      # 실행 중이거나 막 끝난 잡
@@ -45,7 +45,7 @@ sacct -j <JOBID>               # 끝난 잡
 
 ## 급한 장애
 
-클러스터 전체가 멈추는 등 급한 장애는 <!-- BEGIN GENERATED: chat:help -->`#infra-help`<!-- END GENERATED: chat:help -->에 글을 올리고 관리자를 멘션해 주세요.
+클러스터 전체가 멈추는 등 급한 장애는 <!-- BEGIN GENERATED: chat:help -->`#infra-help`<!-- END GENERATED: chat:help -->에 메시지를 올리고 관리자를 멘션해 주세요.
 
 - 문의는 개인 메시지(DM)로 보내지 마세요. 모두가 볼 수 있는 채널에 올려야 같은 문제를 겪는 사람도 도움을 받습니다.
 - 처리 순서는 관리자가 정합니다.

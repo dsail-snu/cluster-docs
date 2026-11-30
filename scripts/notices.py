@@ -261,7 +261,7 @@ def rich_text(markdown):
 
 
 # Every notice in Slack ends with this offer; the channel is the cluster's (data/site.json).
-INVITE = "궁금한 점은 {help} 채널에 편하게 남겨 주세요."
+INVITE = "질문: {help} 채널"
 
 
 def blocks(notice, base, help_channel):

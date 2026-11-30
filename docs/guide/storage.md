@@ -17,7 +17,7 @@
 
 여러 사람이 함께 쓰는 데이터셋, 모델, 컨테이너 이미지는 <!-- BEGIN GENERATED: paths:shared_data -->`/home/shared/datasets`, `/home/shared/models`, `/home/shared/containers`<!-- END GENERATED: paths:shared_data -->에 있습니다(읽기 전용).
 <!-- BEGIN GENERATED: bot:data -->필요한 데이터를 받아 두는 신청은 `/cluster data`로 하실 수 있습니다.<!-- END GENERATED: bot:data -->
-신청해 받은 데이터를 <!-- BEGIN GENERATED: policy:shared_stale_days -->60<!-- END GENERATED: policy:shared_stale_days -->일 동안 아무도 읽지 않으면 신청하신 분께 DM으로 알려 드리고, 그로부터 <!-- BEGIN GENERATED: policy:shared_grace_days -->14<!-- END GENERATED: policy:shared_grace_days -->일 뒤까지도 아무도 읽지 않으면 정리합니다. 쓰는 동안에는 따로 하실 일이 없고, 정리된 뒤에 다시 필요하면 같은 신청으로 다시 받으실 수 있습니다.
+신청한 공유 데이터를 <!-- BEGIN GENERATED: policy:shared_stale_days -->60<!-- END GENERATED: policy:shared_stale_days -->일 동안 아무도 읽지 않으면 신청하신 분께 DM으로 알려 드리고, 그로부터 <!-- BEGIN GENERATED: policy:shared_grace_days -->14<!-- END GENERATED: policy:shared_grace_days -->일 뒤까지도 아무도 읽지 않으면 정리합니다. 쓰는 동안에는 따로 하실 일이 없고, 정리된 뒤에 다시 필요하면 같은 신청으로 다시 받으실 수 있습니다.
 
 ```bash
 df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
@@ -47,13 +47,13 @@ df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
 
 ## 공간별 용도
 
-| 무엇 | 어디에 |
+| 항목 | 위치 |
 |------|--------|
 | 코드, 스크립트, `~/.bashrc` (작은 파일, 자주 편집) | `/home` |
 | 보관하는 데이터셋 (묶음 파일), 남길 결과와 최종 체크포인트 | `/home` |
 | 진행 중인 실험의 작업본, 학습 중 체크포인트 | `/scratch` |
 | 풀어 놓은 실행 환경, 압축을 푼 데이터셋, 임시 파일 | 잡의 `/tmp` |
-| 공용 라이브러리, CUDA 모듈 | `/sw` (읽기만) |
+| 공용 라이브러리, CUDA 모듈 | `/sw` (읽기 전용) |
 | 컨테이너 작업본 캐시 | 노드 로컬 (잡이 끝나면 정리될 수 있음) |
 | 보관할 컨테이너 이미지(`.sqsh`) | `/home` 또는 `/scratch` |
 
@@ -72,8 +72,8 @@ df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
 
 ## 체크포인트 (선점 대비)
 
-기본 QoS로 제출한 잡은 우선순위가 높은 잡에 **선점**되어 다시 큐로 돌아갈 수 있습니다.
-다시 시작된 잡은 **처음부터** 돌기 때문에:
+기본 QoS로 제출한 잡은 팀 QoS 잡에 **선점**되어 다시 큐로 돌아갈 수 있습니다.
+다시 시작된 잡은 **처음부터** 다시 실행되므로:
 
 - **주기적으로 체크포인트를 저장**하고 (예: epoch마다 `/scratch/$USER/` 아래에),
 - 시작할 때 **체크포인트가 있으면 이어서 학습**하도록 코드를 작성하세요.
@@ -124,9 +124,8 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 - 파일 수 한도는 용량에 비례합니다(1 TB당 300만 개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
-- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리될 스크래치 파일<!-- END GENERATED: command:usage:disk:what -->.
-  전체는 Slack 디스크 리포트(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)로,
-  `/scratch`에서 정리될 내 파일도 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->에 나옵니다.
+- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 스크래치 파일<!-- END GENERATED: command:usage:disk:what -->.
+  전체 현황은 Slack 디스크 리포트(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)에서 확인하세요.
 
 ### `/scratch`: 빠른 작업 공간
 
@@ -140,7 +139,7 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
   한 줄로 나옵니다. 그 폴더 안에서도 그 사이에 읽거나 쓴 파일은 남습니다.
 - **다 쓴 중간 산출물과 오래된 체크포인트는 정리**해 주세요. 모두의 공용 작업 공간입니다.
 
-## 더 읽기
+## 참고 문서
 
 - 컨테이너 캐시 주의 -> [컨테이너](containers.md)
 - 선점과 QoS -> [Slurm 레퍼런스](../reference/slurm.md#qos)

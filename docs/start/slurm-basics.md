@@ -32,6 +32,8 @@ Slurm을 **한 번도 써 보지 않은 사람**을 위한 문서입니다. 개�
 | **선점 (preemption)** | 팀 QoS 잡이 기본 QoS 잡의 자원을 가져가는 것. 밀려난 잡은 큐로 돌아가 처음부터 다시 실행됩니다. -> [선점](../reference/slurm.md#선점) |
 | **Allocation (할당)** | Slurm이 나에게 할당한 자원 한 묶음. 그 안에서 여러 명령(step)을 실행할 수 있습니다. |
 
+<span id="가장-많이-쓰는-명령-4개"></span>
+
 ## 자주 쓰는 명령 4개
 
 | 명령 | 한 줄 설명 |
@@ -64,6 +66,8 @@ squeue --me       # 내 잡만
 
 !!! tip
     자원 현황을 컬러 표로 보여 주는 `sq` 명령도 있습니다(노드별 CPU, 메모리, GPU 사용량). -> [모니터링](../guide/monitoring.md)
+
+<span id="실습-2-인터랙티브로-gpu-잡기-srun"></span>
 
 ## 실습 2: 인터랙티브 GPU 셸 (`srun`)
 
@@ -153,6 +157,8 @@ sacct --starttime=today      # 오늘 내 잡들
 ```
 
 `sacct`는 **이미 끝난 잡**도 보여 줍니다(`squeue`는 진행 중인 것만). 실패 원인, 사용 자원, 소요 시간 확인에 유용합니다.
+
+<span id="srun과-sbatch-언제-무엇을-쓰나"></span>
 
 ## `srun`과 `sbatch` 비교
 

@@ -106,6 +106,8 @@
 | `--ascii` | ASCII glyphs for terminals without UTF-8 |
 | `--wide` | every column at full width, whatever the terminal fits |
 
+<span id="gpu-usage의-옵션"></span>
+
 #### `usage gpu`의 옵션
 
 | 옵션 | 설명 |
@@ -119,6 +121,8 @@
 | `--no-color`, `--no-colour` | the same as --color never |
 | `--ascii` | ASCII glyphs for terminals without UTF-8 |
 | `--wide` | every column at full width, whatever the terminal fits |
+
+<span id="disk-usage의-옵션"></span><span id="scratch-space의-옵션"></span>
 
 #### `usage disk`의 옵션
 
@@ -243,6 +247,8 @@ scontrol show config | grep -i '^Priority'
 스케줄러는 **Backfill** 방식입니다. 앞에 선 잡이 자원을 기다리는 동안, 스케줄러는 지금 빈 자원에 들어가는 작은 잡이나 짧은 잡을 먼저 실행합니다. 단, 앞 잡의 시작이 늦어지지 않을 때만 그렇게 합니다.
 **`--time` 을 현실적으로 짧게 적으면 backfill로 더 빨리 시작**될 수 있습니다.
 
+<span id="내-위치-확인"></span>
+
 ### 내 잡의 우선순위 확인
 
 ```bash
@@ -265,6 +271,8 @@ sreport cluster AccountUtilizationByUser start=<YYYY-MM-DD> -t hours
 
 ## 선점
 
+<span id="누가-누구를-선점하나"></span>
+
 ### 선점 관계
 
 - **팀 QoS는 기본 QoS를 선점**합니다.
@@ -272,6 +280,8 @@ sreport cluster AccountUtilizationByUser start=<YYYY-MM-DD> -t hours
 - 운영자 긴급 QoS가 있다면 그것이 나머지를 선점할 수 있습니다.
 
 Slurm은 "이 QoS가 무엇을 선점하는지"만 기록하고, "무엇에 선점당하는지"는 보여 주지 않습니다. **`qos` 는 두 방향(`PREEMPTS`, `PREEMPTED BY`)을 모두 정리해 보여 줍니다.** 실제 관계는 항상 `qos` 로 확인하세요.
+
+<span id="선점되면-일어나는-일"></span>
 
 ### 선점 시 처리 과정
 
@@ -432,6 +442,8 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 | `SLURM_ARRAY_TASK_ID` / `SLURM_ARRAY_JOB_ID` | 배열 잡 인덱스, ID |
 | `SLURM_PROCID` / `SLURM_LOCALID` | 분산 실행 시 전역, 로컬 랭크 |
 | `SLURM_SUBMIT_DIR` | 제출한 디렉터리 |
+
+<span id="더-읽기"></span>
 
 ## 참고 문서
 

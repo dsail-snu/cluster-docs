@@ -233,6 +233,14 @@ class EveryCommand(unittest.TestCase):
         self.assertIn("#### `tool`의 옵션", out)
         self.assertIn("| `-a`, `--all` | everything |", out)
 
+    def test_a_retired_commands_address_lands_on_the_command_that_took_its_place(self):
+        """A heading's address is linked from outside (data/anchors.txt): renaming gpu-usage
+        to usage gpu kept #gpu-usage의-옵션 on the new heading (2026-12-01)."""
+        out = site_blocks.body(dict(self.data(), commands_retired={"old-tool": "other sub"}), "options:all")
+        self.assertIn('<span id="old-tool의-옵션"></span>\n\n#### `other sub`의 옵션', out)
+        self.assertEqual(site_blocks.options_heading_id("usage disk"), "usage-disk의-옵션")
+        self.assertEqual(site_blocks.ALIAS.sub("", out).count("<span"), 0)
+
     def test_the_commands_that_print_json_theirs_or_a_subcommands(self):
         j = [{"flags": ["--json"], "help": "", "metavar": ""}]
         cmds = {"a": {"options": j}, "b": {"options": [], "subcommands": [{"name": "s", "options": j}]},

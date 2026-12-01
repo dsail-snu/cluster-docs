@@ -168,9 +168,21 @@ def command(data, name):
     return f"`{name}`"
 
 
+def options_heading_id(name):
+    """The address the generator gives the heading "`NAME`의 옵션": usage-disk의-옵션."""
+    return f"{name.replace(' ', '-')}의-옵션"
+
+
 def options_all(data):
-    """Every cluster command's options and each subcommand's, each under a heading of its own."""
-    return "\n".join(f"#### `{c}`의 옵션\n\n" + options(data, c) for c, _ in every_command(data))
+    """Every cluster command's options and each subcommand's, each under a heading of its own.
+    A retired command's old heading address (site.json commands_retired) stays as an alias
+    on the heading of the command that took its place, so links to it still land."""
+    retired = data.get("commands_retired") or {}
+    out = []
+    for c, _ in every_command(data):
+        aliases = "".join(f'<span id="{options_heading_id(old)}"></span>' for old, new in sorted(retired.items()) if new == c)
+        out.append((aliases + "\n\n" if aliases else "") + f"#### `{c}`의 옵션\n\n" + options(data, c))
+    return "\n".join(out)
 
 
 # What the cluster does under a rule (site.json rules action, cluster_tools.rules), in the
@@ -728,6 +740,8 @@ def body(data, name):
     raise SystemExit(f"unknown generated block: {name}")
 
 
+# An address kept for an old heading id (scripts/check_links.py, data/anchors.txt).
+ALIAS = re.compile(r'<span id="[^"<>]*"></span>')
 INLINE = re.compile(r"(<!-- BEGIN GENERATED: (\S+) -->)([^\n]*?)(<!-- END GENERATED: \2 -->)")
 MARKER = r"<!-- (?:BEGIN|END) GENERATED: \S+ -->"
 # A marker on a line of its own goes with its line; one inside a line (an inline value)

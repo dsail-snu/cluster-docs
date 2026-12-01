@@ -33,6 +33,8 @@ sq --help   # 전체 옵션 (항상 최신)
 팀 몫을 지금 얼마나 쓰고 있는지(막대, 사용/한도)가 나옵니다. 팀 몫은 팀원 모두가 함께 씁니다. 몫이 다 찼다면 사용자 표에서
 같은 팀이면서 `HIGH` GPU를 쓰고 있는 분을 찾아, GPU를 비워 주실 수 있는지 여쭤 보세요.
 
+<span id="내가-쓸-수-있는-몫-qos"></span>
+
 ## 내 QoS 몫: `qos`
 
 `sq`가 "클러스터에 자원이 얼마나 남았나"를 보여 준다면, `qos`는 **"내가 그중 얼마를 쓸 수 있나"** 를 보여 줍니다.
@@ -87,12 +89,16 @@ sacct -S today -X --format=JobID,JobName,State,Elapsed
 - CPU 전용 잡이라면 `MaxRSS`로 실제 메모리 사용량을 보고 다음 잡의 `--mem`을 조정하세요(GPU 잡은 메모리를 적지 않습니다).
 - `State`, `ExitCode`로 실패 원인을 추적합니다. -> [문제 해결](troubleshooting.md)
 
+<span id="내-잡이-도는-노드"></span>
+
 ## 내 잡이 실행 중인 노드
 
 - `sq`: 내 잡의 **NODE(REASON)** 열에 나옵니다. 실행 중인 잡은 그 노드가, 대기 중인 잡은 대기 사유가 보입니다.
 - `scontrol show job <JOBID>`: `NodeList`에 노드가, `AllocTRES`에 할당된 GPU 수가 나옵니다.
 - `usage gpu <JOBID>`: 잡이 실행된 노드와 GPU 수, 그 GPU의 실제 사용률을 보여 줍니다.
 - [웹 대시보드](#웹-대시보드)에서는 잡이 실행 중인 노드와 GPU를 찾아 그 노드의 상태를 볼 수 있습니다.
+
+<span id="내-잡이-gpu를-잘-쓰는지"></span>
 
 ## 내 잡의 GPU 사용률
 
@@ -154,6 +160,8 @@ Slack <!-- BEGIN GENERATED: chat:status -->`#infra-status`<!-- END GENERATED: ch
 - **주간 GPU 사용** (월요일 09:00): 지난 한 주 GPU시간 상위와 GPU 유휴 시간 상위
 - **디스크 사용량** (매일 09:00): 공간별 사용량, 경고 수준 초과 사용량, 여유 공간 부족 시 사용량 상위 사용자
 <!-- END GENERATED: reports:list -->
+
+<span id="더-읽기"></span>
 
 ## 참고 문서
 

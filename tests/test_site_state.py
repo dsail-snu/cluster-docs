@@ -47,6 +47,7 @@ def prose(text):
     """TEXT without its generated blocks and HTML comments."""
     text = site_blocks.BLOCK.sub("", text)
     text = site_blocks.INLINE.sub("", text)
+    text = site_blocks.ALIAS.sub("", text)
     return re.sub(r"<!--.*?-->", "", text, flags=re.S)
 
 

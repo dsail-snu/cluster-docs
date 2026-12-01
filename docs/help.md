@@ -12,6 +12,8 @@
 
 먼저 [자주 묻는 질문과 문제 해결](guide/troubleshooting.md)에 같은 증상이 있는지 확인하세요.
 
+<span id="봇으로-하는-신청"></span>
+
 <!-- BEGIN GENERATED: bot:section -->
 ## Slack 명령 (/cluster)
 
@@ -30,6 +32,8 @@
 
 관리자가 승인하면 봇이 DM으로 알려 드립니다. 봇의 홈 탭에서 내 신청과 공동작업 폴더를 보실 수 있습니다.
 <!-- END GENERATED: bot:section -->
+
+<span id="문의할-때-함께-적을-것"></span>
 
 ## 문의 시 포함 항목
 

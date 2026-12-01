@@ -34,6 +34,8 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 <!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업을 실행했다면 이 한도에 걸린 것이니,
 **연산은 Slurm으로 계산 노드에 제출**하세요. -> [첫 GPU 잡 실행](../start/first-job.md)
 
+<span id="잡이-안-돌-때-pending"></span>
+
 ## 잡이 시작되지 않을 때 (Pending)
 
 `squeue --me`의 `NODELIST(REASON)` 열이나 `sq`에 대기 사유가 나옵니다.
@@ -154,7 +156,7 @@ export RAY_TMPDIR=/tmp/ray-$SLURM_JOB_ID      # ray.init(), ray start 가 이 �
 ### `/home` 파일 접근이 느려요
 
 누군가 공유 스토리지에 큰 부하를 주고 있을 수 있습니다. 본인 작업 가운데 큰 데이터나 작은 파일을 많이 읽고 쓰는 작업은
-`/scratch`에서 하세요. -> [스토리지](storage.md#공유-스토리지를-느리게-만들지-않는-법)
+`/scratch`에서 하세요. -> [스토리지](storage.md#공유-스토리지-부하-줄이기)
 
 ## 자원
 

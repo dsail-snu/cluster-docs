@@ -142,6 +142,8 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
 exit          # 끝나면 반드시 빠져나와 GPU를 반납합니다
 ```
 
+<span id="짧은-실행을-반복할-때-한-번-잡고-그-안에서-반복"></span>
+
 ### 짧은 실행 반복: 할당 하나로 반복 실행
 
 반복 실행이 필요하면 GPU를 **한 번만** 할당받고 그 안에서 반복하세요. 디버깅하며 짧은 잡을 `<팀 QoS>`로 계속 새로 내면,
@@ -156,6 +158,8 @@ srun --jobid=<JOBID> --overlap python train.py --epochs 1
 `/home`은 모든 노드가 공유하므로, 로그인 노드에서 고친 코드가 계산 노드에서도 바로 보입니다.
 할당은 실행 중인 명령이 없어도 GPU를 계속 점유합니다. **끝나면 바로** `exit`(salloc 터미널) 또는
 `scancel <JOBID>`로 반납하세요.
+
+<span id="이미-돌고-있는-내-잡의-노드에-들어가기"></span>
 
 ### 이미 실행 중인 내 잡의 노드에 들어가기
 

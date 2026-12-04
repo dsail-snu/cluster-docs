@@ -28,6 +28,13 @@ DATA = {
                     "ssh_rate_block_max_minutes": 60, "ssh_rate_mode": "refuse", "cluster_user_warn_fraction": 0.9}},
         {"id": "queued-jobs", "title": "제출 잡 한도", "action": "refuse", "check": "tool", "active": True,
          "anchor": "policy/rules/#submit", "values": {}},
+        {"id": "io-heavy", "title": "공유 스토리지 부하", "action": "notice, cancel", "check": "tool", "active": True,
+         "anchor": "policy/rules/#io",
+         "values": {"slurm_usage_report_io_share": 0.25, "slurm_usage_report_io_minutes": 15,
+                    "slurm_usage_report_io_cancel_after_hours": 1, "slurm_usage_report_io_cancel_warn_hours": 0.5,
+                    "slurm_usage_report_io_cancel_window_hours": 3}},
+        {"id": "tunnel", "title": "터널 프로그램", "action": "notice", "check": "tool", "active": True,
+         "anchor": "policy/rules/#tunnel", "values": {}},
     ],
     "slurm": {"kill_wait_seconds": 30, "preempt_grace_seconds": 30, "sigkill_after_seconds": 60},
     "quota": {"/data": {"block_hard_tib": 2.0, "block_warn_tib": 1.8, "inode_hard": 6000000, "inode_warn": 5400000}},
@@ -92,6 +99,29 @@ class Blocks(unittest.TestCase):
         for bad in ("rule:no-such", "rule:gpu-idle:values", "rule:queued-jobs:nope"):
             with self.assertRaises(SystemExit):
                 site_blocks.body(DATA, bad)
+
+    def test_the_io_rule_counts_added_up_time_and_cancels_only_where_the_cluster_does(self):
+        """Owner 2026-12-04: one DM at the warning step, then the cancel; the figures are the
+        register's, so a notice and the rules page cannot state two rules."""
+        stored = dict(DATA, storage={"/home": {}})
+        on = site_blocks.body(stored, "rule:io-heavy")
+        for part in ("`/home`의", "**25% 이상**", "최근 **3시간** 안에 누적 **30분**", "누적 **1시간**",
+                     "DM을 받은 뒤 **30분**", "알림만 갑니다"):  # fmt: skip
+            self.assertIn(part, on)
+        self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in ("share", "window", "notice", "cancel", "lead")],
+                         ["25%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
+        off = self.ruled("io-heavy", slurm_usage_report_io_cancel_after_hours=0)
+        self.assertIn("**15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
+        self.assertIn("자동으로 취소하지는 않습니다", site_blocks.body(off, "rule:io-heavy"))
+        self.assertNotIn("누적", site_blocks.body(off, "rule:io-heavy"))
+        with self.assertRaises(SystemExit):
+            site_blocks.body(off, "rule:io-heavy:cancel")
+        self.assertIn("알리거나 제한하지는 않습니다", site_blocks.body(self.ruled("io-heavy", active=False), "rule:io-heavy"))
+        self.assertIn("공유 스토리지의 읽기나", site_blocks.body(DATA, "rule:io-heavy"), "no measured filesystem named")
+
+    def test_a_rule_that_only_tells_says_so_while_the_cluster_runs_it(self):
+        self.assertIn("DM으로 알려 드립니다", site_blocks.body(DATA, "rule:tunnel"))
+        self.assertEqual(site_blocks.body(self.ruled("tunnel", active=False), "rule:tunnel"), "\n")
 
     def test_a_span_of_hours_reads_as_the_pages_say_it(self):
         self.assertEqual([site_blocks._hours(h) for h in (2, 0.5, 1.5, 0.25)], ["2시간", "30분", "1시간 30분", "15분"])

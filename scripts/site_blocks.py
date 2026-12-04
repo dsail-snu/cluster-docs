@@ -39,7 +39,12 @@ Generators:
                   cluster_tools.rules: what `usage` and the DMs act on) as a sentence, its
                   values the register's: gpu-idle (told from the idle hours, the cancel with
                   its warning, or that no cancel is active), scratch-purge, ssh-rate,
-                  queued-jobs; a rule the cluster does not run says so
+                  queued-jobs, io-heavy (the share while the storage is slow, the time
+                  added up, the DM and the cancel), container-outside-slurm, tunnel,
+                  exposed-port (that the person is told); a rule the cluster does not
+                  run says so, or nothing
+  rule:io-heavy:share, :window, :notice, :cancel, :lead
+                  one figure of the I/O rule as a notice lists it: 25%, 3시간, 30분, 1시간
   rule:ID:title, rule:ID:check
                   the rule's title, and the command that shows a person where they stand
   env:table       the users' environment variables: each with its value in a login and
@@ -267,11 +272,64 @@ def queued_rule(data):
             "배열 잡은 작업 하나하나를 셉니다.\n")
 
 
+def _percent(fraction):
+    return f"{round(fraction * 100)}%"
+
+
+def io_figures(data):
+    """The I/O rule's figures as the pages say them (the register's values): share, and
+    with a cancel the window the time is added up over, the time that sends the DM
+    (the cancel's warning step), the cancel's, and the least time between the two (lead);
+    without one, notice is the minutes that tell."""
+    v = rule(data, "io-heavy")["values"]
+    out = {"share": _percent(v["slurm_usage_report_io_share"])}
+    after, warn = v.get("slurm_usage_report_io_cancel_after_hours", 0), v.get("slurm_usage_report_io_cancel_warn_hours", 0)
+    if after:
+        out.update(window=_hours(v["slurm_usage_report_io_cancel_window_hours"]), notice=_hours(after - warn),
+                   cancel=_hours(after), lead=_hours(warn))  # fmt: skip
+    else:
+        out["notice"] = _hours(v["slurm_usage_report_io_minutes"] / 60)
+    return out
+
+
+def io_rule(data):
+    """The rule on one person's share of a shared filesystem's I/O while its clients are
+    slow: the measured filesystems (site.json storage), the DM, and the cancel when the
+    cluster runs one. How slow, and how small a job's part is left alone, are not in
+    the register, so the sentence gives no figure for them."""
+    r = rule(data, "io-heavy")
+    if not r["active"]:
+        return "공유 스토리지의 I/O를 사용자별로 따로 알리거나 제한하지는 않습니다.\n"
+    f = io_figures(data)
+    mounts = ", ".join(f"`{m}`" for m in data.get("storage", {})) or "공유 스토리지"
+    head = (f"계산 노드에서 {mounts}의 읽기나 쓰기 응답이 느려진 동안, 한 사람의 I/O 점유율(그 사람의 모든 잡과 "
+            f"로그인 노드 작업의 합)이 **{f['share']} 이상**이면 그 시간을 셉니다.")
+    if "cancel" not in f:
+        return f"{head} 그 상태가 **{f['notice']}** 이어지면 DM으로 알려 드립니다. 잡을 자동으로 취소하지는 않습니다.\n"
+    return (f"{head} 최근 **{f['window']}** 안에 누적 **{f['notice']}**이면 DM으로 한 번 알려 드립니다. 이 DM에 내 점유율, "
+            f"자동 취소될 잡, 가장 이른 취소 시각이 적힙니다. 누적 **{f['cancel']}**이면 그 사람의 잡 중 I/O가 큰 잡부터, "
+            f"점유율이 {f['share']} 아래가 될 때까지 자동으로 취소합니다. 취소는 DM을 받은 뒤 **{f['lead']}**이 지나야 일어나고, "
+            "그 공유 스토리지의 I/O가 거의 없는 잡은 취소하지 않습니다. 로그인 노드 작업만으로 기준을 넘으면 알림만 갑니다.\n")
+
+
+def told_rule(rule_id, sentence):
+    """A rule that only tells the person (the register's person alerts): SENTENCE while
+    the cluster runs it, else nothing."""
+    return lambda data: sentence + "\n" if rule(data, rule_id)["active"] else "\n"
+
+
 # The rules a page states as a sentence, each from the register's own values. A rule
 # without one here is stated by another block (disk: quota:section, login-limits:
 # login:limits, membership-end: policy:leave_grace_days and bot:leave).
-RULE_SENTENCES = {"gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule,
-                  "queued-jobs": queued_rule}  # fmt: skip
+RULE_SENTENCES = {
+    "gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule, "queued-jobs": queued_rule,
+    "io-heavy": io_rule,
+    "container-outside-slurm": told_rule(
+        "container-outside-slurm", "Slurm 잡 밖에서 실행 중인 컨테이너가 있으면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다."),
+    "tunnel": told_rule("tunnel", "터널 프로그램이 실행 중이면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다."),
+    "exposed-port": told_rule(
+        "exposed-port", "내 프로그램이 다른 컴퓨터에서 접속할 수 있는 주소로 포트를 열어 두면 DM으로 알려 드립니다."),
+}  # fmt: skip
 
 
 def rule_block(data, arg):
@@ -281,6 +339,8 @@ def rule_block(data, arg):
         return entry["title"] + "\n"
     if what == "check":
         return f"`{entry['check']}`\n"
+    if rule_id == "io-heavy" and what in io_figures(data):
+        return io_figures(data)[what] + "\n"
     if what or rule_id not in RULE_SENTENCES:
         raise SystemExit(f"unknown generated block: rule:{arg}")
     return RULE_SENTENCES[rule_id](data)

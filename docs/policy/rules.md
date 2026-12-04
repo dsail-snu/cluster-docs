@@ -87,10 +87,16 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 ### 터널 프로그램 { #tunnel }
 
 내 PC에서 클러스터의 서비스에 접속할 때는 클러스터 밖의 서비스로 통로를 여는 터널 프로그램 대신 SSH 포트 포워딩을 쓰세요. -> [잡 레시피](../guide/job-recipes.md)
+<!-- BEGIN GENERATED: rule:tunnel -->
+터널 프로그램이 실행 중이면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다.
+<!-- END GENERATED: rule:tunnel -->
 
 ### 외부 공개 포트 { #exposed-port }
 
 노트북이나 추론 서버는 다른 컴퓨터에서 접속할 수 있는 주소가 아니라 `127.0.0.1`에서만 열고, 내 PC에서는 SSH 포트 포워딩으로 접속하세요.
+<!-- BEGIN GENERATED: rule:exposed-port -->
+내 프로그램이 다른 컴퓨터에서 접속할 수 있는 주소로 포트를 열어 두면 DM으로 알려 드립니다.
+<!-- END GENERATED: rule:exposed-port -->
 
 ## 로그인 노드 한도 { #login }
 
@@ -123,7 +129,12 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 ## 공유 스토리지 부하 { #io }
 
-공유 스토리지는 모두가 함께 씁니다. `/home`이 느려진 동안 그 I/O의 큰 몫을 쓰는 사람에게는 DM으로 알려 드립니다.
+공유 스토리지는 모두가 함께 씁니다. 한 사람의 I/O가 다른 사람의 잡을 느리게 하는 동안에만 아래 규칙이 적용됩니다.
+
+<!-- BEGIN GENERATED: rule:io-heavy -->
+계산 노드에서 `/home`의 읽기나 쓰기 응답이 느려진 동안, 한 사람의 I/O 점유율(그 사람의 모든 잡과 로그인 노드 작업의 합)이 **25% 이상**이면 그 시간을 셉니다. 최근 **3시간** 안에 누적 **30분**이면 DM으로 한 번 알려 드립니다. 이 DM에 내 점유율, 자동 취소될 잡, 가장 이른 취소 시각이 적힙니다. 누적 **1시간**이면 그 사람의 잡 중 I/O가 큰 잡부터, 점유율이 25% 아래가 될 때까지 자동으로 취소합니다. 취소는 DM을 받은 뒤 **30분**이 지나야 일어나고, 그 공유 스토리지의 I/O가 거의 없는 잡은 취소하지 않습니다. 로그인 노드 작업만으로 기준을 넘으면 알림만 갑니다.
+<!-- END GENERATED: rule:io-heavy -->
+
 내 I/O는 <!-- BEGIN GENERATED: rule:io-heavy:check -->`usage io`<!-- END GENERATED: rule:io-heavy:check -->로 봅니다. I/O를 줄이는 방법은 [스토리지: 공유 스토리지를 느리게 만들지 않는 법](../guide/storage.md#공유-스토리지를-느리게-만들지-않는-법)에 있습니다.
 
 ## 소속 기간 종료 { #leave }
@@ -139,6 +150,9 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 ### Slurm 밖 컨테이너 { #containers }
 
 컨테이너는 Enroot, Pyxis, Podman으로 Slurm 잡 안에서 실행해 주세요.
+<!-- BEGIN GENERATED: rule:container-outside-slurm -->
+Slurm 잡 밖에서 실행 중인 컨테이너가 있으면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다.
+<!-- END GENERATED: rule:container-outside-slurm -->
 
 ## 대시보드
 

@@ -1,7 +1,7 @@
 # 클러스터 사용 규정
 
 !!! warning "모든 사용자가 반드시 숙지해야 합니다"
-    규정을 몰라서 생긴 불이익은 도와드리기 어렵습니다.
+    규정을 몰라서 생긴 불이익은 구제해 드리기 어렵습니다.
     한 사람의 부주의가 다른 동료들의 연구 일정에 큰 지장을 줄 수 있습니다. 함께 쓰는 환경임을 배려해 주세요.
 
 모든 사용자가 지켜야 하는 클러스터 사용 규정입니다. 지금 유효한 규정은 이 페이지에 있습니다. 공지는 무엇이 바뀌는지와 언제부터인지를 알려 드립니다.
@@ -18,6 +18,13 @@
 
 --8<-- "job-rules.md"
 
+### 제출 잡 한도 { #submit }
+
+<!-- BEGIN GENERATED: rule:queued-jobs -->
+대기 중인 잡과 실행 중인 잡을 합쳐 한 사람이 **500개**까지 제출해 둘 수 있습니다. 배열 잡은 작업 하나하나를 셉니다.
+<!-- END GENERATED: rule:queued-jobs -->
+앞의 잡이 끝나거나 필요 없는 잡을 취소하면 다시 제출할 수 있습니다. 내 잡 수와 남은 수는 <!-- BEGIN GENERATED: rule:queued-jobs:check -->`usage submit`<!-- END GENERATED: rule:queued-jobs:check -->으로 봅니다.
+
 !!! tip "QoS가 무엇인지, 내 팀 QoS가 무엇인지 모르겠다면"
     `qos` 를 실행하세요. 쓸 수 있는 QoS, 선점 관계(무엇을 선점하고 무엇에 선점당하는지), 팀 몫 사용량이 한 번에 나옵니다.
     배경 설명은 [Slurm 레퍼런스: QoS](../reference/slurm.md#qos)를 보세요.
@@ -28,6 +35,12 @@
 
 --8<-- "gpu-session-rules.md"
 
+### GPU 유휴 잡 { #gpu-idle }
+
+--8<-- "gpu-idle.md"
+
+내 잡의 GPU 사용률은 <!-- BEGIN GENERATED: rule:gpu-idle:check -->`usage gpu`<!-- END GENERATED: rule:gpu-idle:check -->로 봅니다.
+
 !!! note "인터랙티브 잡은 requeue되지 않습니다"
     `srun --pty`, `salloc` 잡은 선점되면 되살아나지 않고 그대로 사라집니다. 잃으면 곤란한 작업은 배치 잡으로 돌리세요.
 
@@ -37,7 +50,7 @@
 
 ### 실행 중인 잡의 노드에 들어가야 할 때
 
-작업 현황 확인이나 디버깅을 위해 잡이 도는 노드에 들어가야 한다면, 아래 명령으로 그 잡 안에 터미널을 받으세요.
+작업 현황 확인이나 디버깅을 위해 잡이 실행 중인 노드에 들어가야 한다면, 아래 명령으로 그 잡 안에 셸을 여세요.
 
 ```bash
 srun --jobid=<JOBID> --overlap --pty bash -i
@@ -54,7 +67,24 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 - **반드시 SSH 키를 등록**해 비밀번호 없이 접속하세요. -> [SSH 키 등록 방법](../start/connect.md)
 - 접속 주소와 포트는 계정을 발급할 때 관리자가 알려 줍니다 (`<로그인 주소>`, `<SSH 포트>`).
 
-## 로그인 노드
+### SSH 접속 빈도 { #ssh-rate }
+
+명령 하나마다 SSH 접속을 새로 열면 로그인 노드의 모든 사용자가 느려집니다. 여러 명령은 한 접속에서 실행하고, 같은 서버에 자주 접속해야 하면 연결을 다시 쓰세요(`ControlMaster`). -> [접속하기](../start/connect.md)
+
+<!-- BEGIN GENERATED: rule:ssh-rate -->
+한 사람이 **10분 동안 새 SSH 접속을 100번** 넘게 열면 그 사람의 새 접속이 **10분 동안 차단**됩니다. 차단된 동안에도 접속을 계속 시도하면 차단이 이어지고(처음부터 최대 60분), 시도를 멈추면 그 시간이 지난 뒤 풀립니다. 이미 열려 있는 접속은 끊기지 않습니다. 차단 기준의 90%에 이르면 DM으로 미리 알려 드립니다.
+<!-- END GENERATED: rule:ssh-rate -->
+내 접속 수는 <!-- BEGIN GENERATED: rule:ssh-rate:check -->`usage login-node`<!-- END GENERATED: rule:ssh-rate:check -->로 봅니다.
+
+### 터널 프로그램 { #tunnel }
+
+내 PC에서 클러스터의 서비스에 접속할 때는 클러스터 밖의 서비스로 통로를 여는 터널 프로그램 대신 SSH 포트 포워딩을 쓰세요. -> [잡 레시피](../guide/job-recipes.md)
+
+### 외부 공개 포트 { #exposed-port }
+
+노트북이나 추론 서버는 다른 컴퓨터에서 접속할 수 있는 주소가 아니라 `127.0.0.1`에서만 열고, 내 PC에서는 SSH 포트 포워딩으로 접속하세요.
+
+## 로그인 노드 한도 { #login }
 
 로그인 노드는 모두가 함께 쓰는 접속 지점입니다. 안정성을 위해 **사용자별 자원 한도**가 걸려 있습니다. <!-- BEGIN GENERATED: login:limits -->로그인 노드에는 한 사람당 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있도록 제한이 걸려 있습니다.<!-- END GENERATED: login:limits -->
 
@@ -62,15 +92,45 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 - **무거운 연산은 반드시 Slurm으로 계산 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
 - 원격 편집은 **VSCode Remote-SSH**를 쓰세요. VSCode Tunnel은 로그인 노드의 CPU를 많이 차지합니다.
 
-## 계정 기간
+## 디스크 한도 { #disk }
 
-계정에 끝나는 날이 정해져 있으면, 그다음 날부터 새 잡을 제출하실 수 없습니다(이미 실행 중인 잡은 계속됩니다).
-파일을 옮기실 수 있도록 로그인은 그 뒤에도 유지되다가, 끝나는 날의 <!-- BEGIN GENERATED: policy:leave_grace_days -->60<!-- END GENERATED: policy:leave_grace_days -->일 뒤부터 막힙니다.
+<!-- BEGIN GENERATED: quota:section -->
+사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. 한도에 도달하면 그 공간에 더 쓸 수 없고 새 잡 제출도 보류되니, 그 전에 정리해 주시면 감사하겠습니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
+
+| 공간 | 용량 한도 | 파일 수 한도 |
+|---|---|---|
+| 로그인 노드의 `/` | 20 GB | 58,593개 |
+| `/home` | 10 TB | 3,000만개 |
+| `/scratch` | 5 TB | 1,500만개 |
+
+- 파일 수 한도는 용량에 비례합니다(1 TB당 300만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
+<!-- END GENERATED: quota:section -->
+
+내 사용량과 한도는 <!-- BEGIN GENERATED: rule:disk:check -->`usage disk`<!-- END GENERATED: rule:disk:check -->로 봅니다. -> [스토리지: 용량 한도와 정리](../guide/storage.md#용량-한도와-정리)
+
+## `/scratch` 정리 { #scratch }
+
+`/scratch`에서 <!-- BEGIN GENERATED: rule:scratch-purge -->**60일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 먼저 알려 드린 뒤, 그로부터 **14일 뒤**까지도 아무도 읽거나 쓰지 않으면 정리합니다.<!-- END GENERATED: rule:scratch-purge -->
+정리될 내 파일과 날짜는 <!-- BEGIN GENERATED: rule:scratch-purge:check -->`usage disk`<!-- END GENERATED: rule:scratch-purge:check -->로 봅니다. -> [스토리지: `/scratch`](../guide/storage.md#scratch-빠른-작업-공간)
+
+## 공유 스토리지 부하 { #io }
+
+공유 스토리지는 모두가 함께 씁니다. `/home`이 느려진 동안 그 I/O의 큰 몫을 쓰는 사람에게는 DM으로 알려 드립니다.
+내 I/O는 <!-- BEGIN GENERATED: rule:io-heavy:check -->`usage io`<!-- END GENERATED: rule:io-heavy:check -->로 봅니다. I/O를 줄이는 방법은 [스토리지: 공유 스토리지를 느리게 만들지 않는 법](../guide/storage.md#공유-스토리지를-느리게-만들지-않는-법)에 있습니다.
+
+## 소속 기간 종료 { #leave }
+
+계정에 종료일이 정해져 있으면, 그다음 날부터 새 잡을 제출하실 수 없습니다(이미 실행 중인 잡은 계속됩니다).
+파일을 옮기실 수 있도록 로그인은 그 뒤에도 유지되다가, 종료일의 <!-- BEGIN GENERATED: policy:leave_grace_days -->60<!-- END GENERATED: policy:leave_grace_days -->일 뒤부터 막힙니다.
 <!-- BEGIN GENERATED: bot:leave -->졸업 등으로 계정을 정리하실 때는 `/cluster leave`로 신청해 주세요.<!-- END GENERATED: bot:leave -->
 
 ## 컨테이너
 
 컨테이너 사용법은 [컨테이너 가이드](../guide/containers.md)를 보세요.
+
+### Slurm 밖 컨테이너 { #containers }
+
+컨테이너는 Enroot, Pyxis, Podman으로 Slurm 잡 안에서 실행해 주세요.
 
 ## 대시보드
 
@@ -100,7 +160,7 @@ AI 코딩 에이전트(Claude Code, Codex CLI 등)는 쓸 수 있습니다. 다�
 - [ ] GPU 타입을 명시했나요? (`--gres=gpu:<GPU 타입>:N`)
 - [ ] 노드당 GPU 수가 <!-- BEGIN GENERATED: policy:gpus_per_node -->1, 2, 4, 8<!-- END GENERATED: policy:gpus_per_node --> 중 하나인가요?
 - [ ] GPU를 점유하는 세션이라면 팀 QoS인가요? (`qos` 로 본인 QoS 확인)
-- [ ] 기본 QoS로 도는 긴 잡이라면 선점에 대비해 체크포인트를 남기나요?
+- [ ] 기본 QoS로 실행하는 긴 잡이라면 선점에 대비해 체크포인트를 남기나요?
 - [ ] GPU 잡이라면 파티션, CPU, 메모리를 직접 지정하지 않았나요? (메모리를 적으면 제출이 거부됩니다)
 - [ ] AI 에이전트가 제출한다면 그 에이전트에 [AI 에이전트 규칙](ai-agents.md)을 넣었나요?
 

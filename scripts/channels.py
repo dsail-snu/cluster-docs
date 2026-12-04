@@ -20,12 +20,11 @@ Placeholders, filled from data/site.json so no fact is typed twice:
   [[/cluster]]        the bot's slash command
   [[bot.subcommands]] its subcommands as a table, with their Korean help
   [[commands]]        the cluster commands as a table, with their Korean summaries
-  [[rule:idle]]       the rule on jobs leaving their GPUs idle (scripts/site_blocks.py)
+  [[rule:gpu-idle]]   the rule on jobs leaving their GPUs idle (scripts/site_blocks.py rule:ID)
   [[reports]]         the status channel's reports as a table: when, what
   [[reports:inline]]  the same on one line
   [[reports:names]]   the reports' names, in a sentence
-  [[term:idle_job]]   the one name for a job whose allocated GPUs all sat idle
-  [[term:idle_job_title]]  its title form, for a heading
+  [[term:idle_job]]   the one name for a job whose allocated GPUs all sat idle (the glossary's)
   [[#ROLE]]           that channel: left for the bot, which writes a mention in the
                       canvas and the channel's name in a purpose or topic
 
@@ -50,10 +49,10 @@ FIELDS = ("purpose", "topic", "title")
 DAYS = {"Mon": "월요일", "Tue": "화요일", "Wed": "수요일", "Thu": "목요일", "Fri": "금요일", "Sat": "토요일",
         "Sun": "일요일"}  # fmt: skip
 CALENDAR = re.compile(r"(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun) +)?\*-\*-\* +(\d{2}):(\d{2})(?::00)?")
-REPORTS = {  # what each of the status channel's reports holds (site.json reports)
-    "usage": ("GPU 사용 현황", f"누가 어떤 GPU를 쓰는지, 남은 GPU, {site_blocks.IDLE_JOB}"),
-    "weekly": ("주간 요약", "지난 한 주 사람별 GPU 사용 시간과 할당받은 GPU를 쓰지 않은 시간"),
-    "disk": ("디스크 사용량", "사람별, 공간별 디스크 사용량과 경고 수준을 넘은 사람"),
+REPORTS = {  # what each of the status channel's reports holds (site.json reports); {idle_job}: the glossary's
+    "usage": ("GPU 사용 현황", "누가 어떤 GPU를 쓰는지, 남은 GPU, {idle_job}"),
+    "weekly": ("주간 GPU 사용", "지난 한 주 사용자별 GPU 시간과 GPU 유휴 시간"),
+    "disk": ("디스크 사용량", "사용자별, 공간별 디스크 사용량과 경고 수준 초과 사용자"),
 }
 
 
@@ -123,19 +122,18 @@ def fill(text, data):
             return site_blocks.bot_subcommands(data).rstrip("\n")
         if name == "commands":
             return site_blocks.commands_table(data).rstrip("\n")
-        if name == "rule:idle":
-            return site_blocks.idle_rule(data).strip()
+        if name.startswith("rule:"):
+            return site_blocks.rule_block(data, name.removeprefix("rule:")).strip()
         if name == "reports":
-            return _table(("언제", "무엇"), [(when(data["reports"][k]), f"{short}: {what}")
+            idle = site_blocks.term(data, "idle_job")
+            return _table(("언제", "무엇"), [(when(data["reports"][k]), f"{short}: {what.format(idle_job=idle)}")
                                              for k, (short, what) in REPORTS.items()])  # fmt: skip
         if name == "reports:inline":
             return " | ".join(f"{when(data['reports'][k])} {short}" for k, (short, _) in REPORTS.items())
         if name == "reports:names":
             return ", ".join(short for short, _ in REPORTS.values())
-        if name == "term:idle_job":
-            return site_blocks.IDLE_JOB
-        if name == "term:idle_job_title":
-            return site_blocks.IDLE_JOB_TITLE
+        if name.startswith("term:"):
+            return site_blocks.term(data, name.removeprefix("term:"))
         raise ValueError(f"[[{name}]]: unknown placeholder")
 
     return PLACEHOLDER.sub(one, text)

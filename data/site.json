@@ -11,19 +11,23 @@
         "name": "leave"
       },
       {
-        "help": "로그인 실패로 차단된 IP 주소의 해제 신청",
+        "help": "로그인 실패로 차단된 IP 주소의 차단 해제 신청",
         "name": "unban"
       },
       {
-        "help": "공동작업 폴더 만들기 (홈 탭에서 관리)",
+        "help": "공동작업 폴더 신청 (관리: 홈 탭)",
         "name": "project"
       },
       {
-        "help": "공유 데이터(데이터셋, 모델, 컨테이너 이미지) 받아 두기 신청",
+        "help": "공유 데이터(데이터셋, 모델, 컨테이너 이미지) 신청",
         "name": "data"
       },
       {
-        "help": "이 안내",
+        "help": "규칙별 내 현황 (로그인 노드의 `usage`와 같은 내용)",
+        "name": "usage"
+      },
+      {
+        "help": "명령 목록",
         "name": "help"
       }
     ]
@@ -38,151 +42,6 @@
     }
   },
   "commands": {
-    "disk-usage": {
-      "options": [
-        {
-          "flags": [
-            "-u",
-            "--user"
-          ],
-          "help": "someone else's figures instead of yours",
-          "metavar": "NAME"
-        },
-        {
-          "flags": [
-            "--hours"
-          ],
-          "help": "the I/O window, in hours (default 24)",
-          "metavar": "N"
-        },
-        {
-          "flags": [
-            "--top"
-          ],
-          "help": "rows per table of folders and I/O (default 10)",
-          "metavar": "N"
-        },
-        {
-          "flags": [
-            "--json"
-          ],
-          "help": "the figures as JSON, for scripts",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--theme"
-          ],
-          "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
-          "metavar": "FLAVOUR"
-        },
-        {
-          "flags": [
-            "--themes"
-          ],
-          "help": "list the flavours with a swatch",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--color",
-            "--colour"
-          ],
-          "help": "always, never or auto (default; $NO_COLOR is honoured)",
-          "metavar": "WHEN"
-        },
-        {
-          "flags": [
-            "--no-color",
-            "--no-colour"
-          ],
-          "help": "the same as --color never",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--ascii"
-          ],
-          "help": "ASCII glyphs for terminals without UTF-8",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--wide"
-          ],
-          "help": "every column at full width, whatever the terminal fits",
-          "metavar": ""
-        }
-      ],
-      "summary": "your space and files on each filesystem against their limits, folders worth cleaning, recent I/O",
-      "summary_ko": "내 파일시스템별 사용량과 파일 수, 경고 수준과 한도, 정리하면 좋을 폴더, 최근 I/O",
-      "usage": "disk-usage [OPTIONS]"
-    },
-    "gpu-usage": {
-      "options": [
-        {
-          "flags": [
-            "--source"
-          ],
-          "help": "auto (default: Slurm's figures where the job has them, else Prometheus'), slurm or prometheus",
-          "metavar": "WHERE"
-        },
-        {
-          "flags": [
-            "--json"
-          ],
-          "help": "the figures as JSON, for scripts",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--theme"
-          ],
-          "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
-          "metavar": "FLAVOUR"
-        },
-        {
-          "flags": [
-            "--themes"
-          ],
-          "help": "list the flavours with a swatch",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--color",
-            "--colour"
-          ],
-          "help": "always, never or auto (default; $NO_COLOR is honoured)",
-          "metavar": "WHEN"
-        },
-        {
-          "flags": [
-            "--no-color",
-            "--no-colour"
-          ],
-          "help": "the same as --color never",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--ascii"
-          ],
-          "help": "ASCII glyphs for terminals without UTF-8",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--wide"
-          ],
-          "help": "every column at full width, whatever the terminal fits",
-          "metavar": ""
-        }
-      ],
-      "summary": "what a job's GPUs did: utilisation, SM activity, memory and power, running or finished",
-      "summary_ko": "잡의 GPU가 실제로 한 일: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡)",
-      "usage": "gpu-usage [OPTIONS] JOB"
-    },
     "qos": {
       "options": [
         {
@@ -269,66 +128,8 @@
         }
       ],
       "summary": "the QoS levels you can submit against",
-      "summary_ko": "내가 잡을 낼 수 있는 QoS",
+      "summary_ko": "잡 제출에 쓸 수 있는 내 QoS",
       "usage": "qos [OPTIONS]"
-    },
-    "scratch-space": {
-      "options": [
-        {
-          "flags": [
-            "--root"
-          ],
-          "help": "the scratch space (default: the cluster's, scratch_root in cluster.json)",
-          "metavar": "DIR"
-        },
-        {
-          "flags": [
-            "--theme"
-          ],
-          "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
-          "metavar": "FLAVOUR"
-        },
-        {
-          "flags": [
-            "--themes"
-          ],
-          "help": "list the flavours with a swatch",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--color",
-            "--colour"
-          ],
-          "help": "always, never or auto (default; $NO_COLOR is honoured)",
-          "metavar": "WHEN"
-        },
-        {
-          "flags": [
-            "--no-color",
-            "--no-colour"
-          ],
-          "help": "the same as --color never",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--ascii"
-          ],
-          "help": "ASCII glyphs for terminals without UTF-8",
-          "metavar": ""
-        },
-        {
-          "flags": [
-            "--wide"
-          ],
-          "help": "every column at full width, whatever the terminal fits",
-          "metavar": ""
-        }
-      ],
-      "summary": "which of your files on the scratch space are due to be cleaned up, and when",
-      "summary_ko": "스크래치 공간에서 정리될 예정인 내 파일과 그 시점",
-      "usage": "scratch-space [OPTIONS]"
     },
     "sq": {
       "options": [
@@ -558,10 +359,447 @@
         }
       ],
       "summary": "the Slurm queue, who holds what, and what each partition pool has left",
-      "summary_ko": "큐, 누가 무엇을 쓰는지, 파티션별 남은 자원",
+      "summary_ko": "큐, 사용자별 사용 자원, 파티션별 남은 자원",
       "usage": "sq [OPTIONS]"
+    },
+    "usage": {
+      "options": [
+        {
+          "flags": [
+            "-u",
+            "--user"
+          ],
+          "help": "someone else's figures instead of yours",
+          "metavar": "NAME"
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "help": "one object, schema 1 (below)",
+          "metavar": ""
+        },
+        {
+          "flags": [
+            "--theme"
+          ],
+          "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+          "metavar": "FLAVOUR"
+        },
+        {
+          "flags": [
+            "--themes"
+          ],
+          "help": "list the flavours with a swatch",
+          "metavar": ""
+        },
+        {
+          "flags": [
+            "--color",
+            "--colour"
+          ],
+          "help": "always, never or auto (default; $NO_COLOR is honoured)",
+          "metavar": "WHEN"
+        },
+        {
+          "flags": [
+            "--no-color",
+            "--no-colour"
+          ],
+          "help": "the same as --color never",
+          "metavar": ""
+        },
+        {
+          "flags": [
+            "--ascii"
+          ],
+          "help": "ASCII glyphs for terminals without UTF-8",
+          "metavar": ""
+        },
+        {
+          "flags": [
+            "--wide"
+          ],
+          "help": "every column at full width, whatever the terminal fits",
+          "metavar": ""
+        }
+      ],
+      "subcommands": [
+        {
+          "name": "gpu",
+          "options": [
+            {
+              "flags": [
+                "-u",
+                "--user"
+              ],
+              "help": "someone else's jobs instead of yours",
+              "metavar": "NAME"
+            },
+            {
+              "flags": [
+                "--source"
+              ],
+              "help": "auto (default: Slurm's figures where the job has them, else Prometheus'), slurm or prometheus",
+              "metavar": "WHERE"
+            },
+            {
+              "flags": [
+                "--json"
+              ],
+              "help": "one object, schema 1 (below): jobs, one report each",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--theme"
+              ],
+              "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+              "metavar": "FLAVOUR"
+            },
+            {
+              "flags": [
+                "--themes"
+              ],
+              "help": "list the flavours with a swatch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--color",
+                "--colour"
+              ],
+              "help": "always, never or auto (default; $NO_COLOR is honoured)",
+              "metavar": "WHEN"
+            },
+            {
+              "flags": [
+                "--no-color",
+                "--no-colour"
+              ],
+              "help": "the same as --color never",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--ascii"
+              ],
+              "help": "ASCII glyphs for terminals without UTF-8",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--wide"
+              ],
+              "help": "every column at full width, whatever the terminal fits",
+              "metavar": ""
+            }
+          ],
+          "summary": "what a job's GPUs did: utilisation, SM activity, memory and power, running or finished",
+          "summary_ko": "잡의 실제 GPU 사용: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡)",
+          "usage": "usage gpu [OPTIONS] [JOB]"
+        },
+        {
+          "name": "disk",
+          "options": [
+            {
+              "flags": [
+                "-u",
+                "--user"
+              ],
+              "help": "someone else's figures instead of yours",
+              "metavar": "NAME"
+            },
+            {
+              "flags": [
+                "--top"
+              ],
+              "help": "rows per table of folders and scratch files (default 10)",
+              "metavar": "N"
+            },
+            {
+              "flags": [
+                "--json"
+              ],
+              "help": "one object, schema 1 (below): space, folders, scans, scratch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--theme"
+              ],
+              "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+              "metavar": "FLAVOUR"
+            },
+            {
+              "flags": [
+                "--themes"
+              ],
+              "help": "list the flavours with a swatch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--color",
+                "--colour"
+              ],
+              "help": "always, never or auto (default; $NO_COLOR is honoured)",
+              "metavar": "WHEN"
+            },
+            {
+              "flags": [
+                "--no-color",
+                "--no-colour"
+              ],
+              "help": "the same as --color never",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--ascii"
+              ],
+              "help": "ASCII glyphs for terminals without UTF-8",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--wide"
+              ],
+              "help": "every column at full width, whatever the terminal fits",
+              "metavar": ""
+            }
+          ],
+          "summary": "your space and files against their limits, folders worth cleaning, scratch files due to go",
+          "summary_ko": "내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일",
+          "usage": "usage disk [OPTIONS]"
+        },
+        {
+          "name": "io",
+          "options": [
+            {
+              "flags": [
+                "-u",
+                "--user"
+              ],
+              "help": "someone else's figures instead of yours",
+              "metavar": "NAME"
+            },
+            {
+              "flags": [
+                "--hours"
+              ],
+              "help": "the I/O window, in hours (default 24)",
+              "metavar": "N"
+            },
+            {
+              "flags": [
+                "--top"
+              ],
+              "help": "rows per table (default 10)",
+              "metavar": "N"
+            },
+            {
+              "flags": [
+                "--json"
+              ],
+              "help": "one object, schema 1 (below): jobs, logins, nodes, disks",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--theme"
+              ],
+              "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+              "metavar": "FLAVOUR"
+            },
+            {
+              "flags": [
+                "--themes"
+              ],
+              "help": "list the flavours with a swatch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--color",
+                "--colour"
+              ],
+              "help": "always, never or auto (default; $NO_COLOR is honoured)",
+              "metavar": "WHEN"
+            },
+            {
+              "flags": [
+                "--no-color",
+                "--no-colour"
+              ],
+              "help": "the same as --color never",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--ascii"
+              ],
+              "help": "ASCII glyphs for terminals without UTF-8",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--wide"
+              ],
+              "help": "every column at full width, whatever the terminal fits",
+              "metavar": ""
+            }
+          ],
+          "summary": "your share of the shared storage's disk time, your jobs' and logins' I/O, whether a notice is due",
+          "summary_ko": "공유 스토리지 I/O 점유율, 내 잡과 로그인 노드 세션의 I/O, 알림 여부",
+          "usage": "usage io [OPTIONS]"
+        },
+        {
+          "name": "submit",
+          "options": [
+            {
+              "flags": [
+                "-u",
+                "--user"
+              ],
+              "help": "someone else's figures instead of yours",
+              "metavar": "NAME"
+            },
+            {
+              "flags": [
+                "--json"
+              ],
+              "help": "one object, schema 1 (below)",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--theme"
+              ],
+              "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+              "metavar": "FLAVOUR"
+            },
+            {
+              "flags": [
+                "--themes"
+              ],
+              "help": "list the flavours with a swatch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--color",
+                "--colour"
+              ],
+              "help": "always, never or auto (default; $NO_COLOR is honoured)",
+              "metavar": "WHEN"
+            },
+            {
+              "flags": [
+                "--no-color",
+                "--no-colour"
+              ],
+              "help": "the same as --color never",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--ascii"
+              ],
+              "help": "ASCII glyphs for terminals without UTF-8",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--wide"
+              ],
+              "help": "every column at full width, whatever the terminal fits",
+              "metavar": ""
+            }
+          ],
+          "summary": "whether a new job of yours would be refused: the queued-job cap and the submit holds, with why",
+          "summary_ko": "새 잡 거부 여부와 이유: 제출 잡 한도, 제출 보류",
+          "usage": "usage submit [OPTIONS]"
+        },
+        {
+          "name": "login-node",
+          "options": [
+            {
+              "flags": [
+                "-u",
+                "--user"
+              ],
+              "help": "someone else's figures instead of yours",
+              "metavar": "NAME"
+            },
+            {
+              "flags": [
+                "--json"
+              ],
+              "help": "one object, schema 1 (below)",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--theme"
+              ],
+              "help": "catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command",
+              "metavar": "FLAVOUR"
+            },
+            {
+              "flags": [
+                "--themes"
+              ],
+              "help": "list the flavours with a swatch",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--color",
+                "--colour"
+              ],
+              "help": "always, never or auto (default; $NO_COLOR is honoured)",
+              "metavar": "WHEN"
+            },
+            {
+              "flags": [
+                "--no-color",
+                "--no-colour"
+              ],
+              "help": "the same as --color never",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--ascii"
+              ],
+              "help": "ASCII glyphs for terminals without UTF-8",
+              "metavar": ""
+            },
+            {
+              "flags": [
+                "--wide"
+              ],
+              "help": "every column at full width, whatever the terminal fits",
+              "metavar": ""
+            }
+          ],
+          "summary": "your CPU, memory and tasks on this login node against the per-person limits",
+          "summary_ko": "이 로그인 노드의 내 CPU, 메모리, 프로세스 수와 사용자별 자원 한도",
+          "usage": "usage login-node [OPTIONS]"
+        }
+      ],
+      "summary": "where you stand against every rule that warns, limits or cancels",
+      "summary_ko": "규칙별 내 현황 (경고, 한도, 취소)",
+      "usage": "usage [gpu|disk|io|submit|login-node] [OPTIONS]"
     }
   },
+  "commands_retired": {
+    "disk-usage": "usage disk",
+    "gpu-usage": "usage gpu",
+    "scratch-space": "usage disk"
+  },
+  "commands_retired_pattern": "(?<![#\\w/.-])(scratch\\-space|disk\\-usage|gpu\\-usage)(?![\\w.-])",
   "dates": {
     "home_downtime": "2026-12-05",
     "limits_from": "2026-12-09",
@@ -569,13 +807,8 @@
   },
   "environment": [
     {
-      "job": "",
-      "login": "~/.cache/huggingface",
-      "name": "HF_HOME"
-    },
-    {
       "job": "/tmp/pip-cache",
-      "login": "~/.cache/pip",
+      "login": "",
       "name": "PIP_CACHE_DIR"
     },
     {
@@ -585,7 +818,7 @@
     },
     {
       "job": "/tmp/uv-cache",
-      "login": "~/.cache/uv",
+      "login": "",
       "name": "UV_CACHE_DIR"
     }
   ],
@@ -596,7 +829,8 @@
   },
   "messages": {
     "hold_disk": "Your disk use on",
-    "hold_ended": "Your membership ended on"
+    "hold_ended": "Your membership ended on",
+    "ssh_rate": "새 SSH 접속 차단"
   },
   "paths": {
     "scratch": "/scratch",
@@ -623,24 +857,173 @@
     ],
     "grace_days": 14,
     "idle_hours": 2,
-    "idle_notify": [
-      "mention"
-    ],
     "interactive_team_qos": true,
     "leave_grace_days": 60,
     "max_submit_jobs": 500,
+    "shared_grace_days": 14,
+    "shared_stale_days": 60,
     "stale_days": 60,
     "strict_gpu_type": true,
     "submit_holds": true,
     "submit_holds_disk": true,
     "warn_fraction": 0.9
   },
-  "quota": {},
+  "quota": {
+    "/": {
+      "block_hard_tib": 0.02,
+      "block_warn_tib": 0.018,
+      "inode_hard": 58593,
+      "inode_warn": 52733
+    },
+    "/home": {
+      "block_hard_tib": 10.0,
+      "block_warn_tib": 9.0,
+      "inode_hard": 30000000,
+      "inode_warn": 27000000
+    },
+    "/scratch": {
+      "block_hard_tib": 5.0,
+      "block_warn_tib": 4.5,
+      "inode_hard": 15000000,
+      "inode_warn": 13500000
+    }
+  },
   "reports": {
     "disk": "*-*-* 09:00:00",
     "usage": "hourly",
     "weekly": "Mon *-*-* 09:00:00"
   },
+  "rules": [
+    {
+      "action": "notice, cancel",
+      "active": true,
+      "anchor": "policy/rules/#gpu-idle",
+      "check": "usage gpu",
+      "id": "gpu-idle",
+      "title": "GPU 유휴 잡",
+      "values": {
+        "slurm_usage_report_cancel_after_hours": 6,
+        "slurm_usage_report_cancel_warn_hours": 1,
+        "slurm_usage_report_idle_hours": 2,
+        "slurm_usage_report_idle_util_threshold": 0
+      }
+    },
+    {
+      "action": "notice, hold",
+      "active": true,
+      "anchor": "policy/rules/#disk",
+      "check": "usage disk",
+      "id": "disk",
+      "title": "디스크 한도",
+      "values": {
+        "cluster_user_warn_fraction": 0.9,
+        "submit_holds_disk": true
+      }
+    },
+    {
+      "action": "purge",
+      "active": true,
+      "anchor": "policy/rules/#scratch",
+      "check": "usage disk",
+      "id": "scratch-purge",
+      "title": "/scratch 정리",
+      "values": {
+        "scratch_space_grace_days": 14,
+        "scratch_space_stale_days": 60
+      }
+    },
+    {
+      "action": "notice, cancel",
+      "active": true,
+      "anchor": "policy/rules/#io",
+      "check": "usage io",
+      "id": "io-heavy",
+      "title": "공유 스토리지 부하",
+      "values": {
+        "slurm_usage_report_io_cancel_after_hours": 1,
+        "slurm_usage_report_io_cancel_warn_hours": 0.5,
+        "slurm_usage_report_io_cancel_window_hours": 3,
+        "slurm_usage_report_io_minutes": 15,
+        "slurm_usage_report_io_share": 0.25
+      }
+    },
+    {
+      "action": "limit",
+      "active": true,
+      "anchor": "policy/rules/#login",
+      "check": "usage login-node",
+      "id": "login-limits",
+      "title": "로그인 노드 한도",
+      "values": {}
+    },
+    {
+      "action": "notice, refuse",
+      "active": true,
+      "anchor": "policy/rules/#ssh-rate",
+      "check": "usage login-node",
+      "id": "ssh-rate",
+      "title": "SSH 접속 빈도",
+      "values": {
+        "cluster_user_warn_fraction": 0.9,
+        "ssh_rate_block_max_minutes": 60,
+        "ssh_rate_block_minutes": 10,
+        "ssh_rate_mode": "refuse",
+        "ssh_rate_refuse_sessions": 100,
+        "ssh_rate_window_minutes": 10
+      }
+    },
+    {
+      "action": "notice",
+      "active": true,
+      "anchor": "policy/rules/#containers",
+      "check": "usage",
+      "id": "container-outside-slurm",
+      "title": "Slurm 밖 컨테이너",
+      "values": {
+        "container_storage_gc_unused_days": 14
+      }
+    },
+    {
+      "action": "notice",
+      "active": true,
+      "anchor": "policy/rules/#tunnel",
+      "check": "usage",
+      "id": "tunnel",
+      "title": "터널 프로그램",
+      "values": {}
+    },
+    {
+      "action": "notice",
+      "active": true,
+      "anchor": "policy/rules/#exposed-port",
+      "check": "usage",
+      "id": "exposed-port",
+      "title": "외부 공개 포트",
+      "values": {
+        "slurm_enable_ingress_policy": true
+      }
+    },
+    {
+      "action": "refuse",
+      "active": true,
+      "anchor": "policy/rules/#submit",
+      "check": "usage submit",
+      "id": "queued-jobs",
+      "title": "제출 잡 한도",
+      "values": {}
+    },
+    {
+      "action": "hold",
+      "active": true,
+      "anchor": "policy/rules/#leave",
+      "check": "usage submit",
+      "id": "membership-end",
+      "title": "소속 기간 종료",
+      "values": {
+        "people_leave_grace_days": 60
+      }
+    }
+  ],
   "schedules": {
     "scratch_purge": "*-*-* 03:30:00"
   },
@@ -704,23 +1087,41 @@
   },
   "terms": [
     {
-      "code": {
-        "title": "IDLE_JOB_TITLE",
-        "use": "IDLE_JOB"
-      },
+      "code": "IDLE_JOB",
       "id": "idle_job",
       "not": [
         "(?<!할당받은 )GPU를 (?:\\S+ ){0,2}쓰지 않",
+        "할당받은 GPU를 쓰지 않는 잡",
         "GPU를 할당받아 두고",
         "유휴 GPU",
-        "쉬(?:는|던) 잡",
+        "쉬(?:는|던) (?:잡|GPU)",
         "잡아 둔"
       ],
       "scope": [],
-      "title": "GPU 유휴 잡",
       "title_not": [],
-      "use": "할당받은 GPU를 쓰지 않는 잡",
-      "why": "\"GPU를 쓰지 않는 잡\" alone reads as a CPU-only job (owner, 2026-11-27); the GPUs were allocated to it. Its rule: every GPU it was allocated sat idle the whole time."
+      "use": "GPU 유휴 잡",
+      "why": "A noun in titles and sentences alike (owner, 2026-11-27); \"GPU를 쓰지 않는 잡\" alone read as a CPU-only job. Its definition is kept once, in the user docs' GPU session rules (every GPU the job was allocated sat idle the whole time)."
+    },
+    {
+      "not": [
+        "쉰 (?:GPU|상태)",
+        "GPU ?시간 (?:쉼|쉬었)",
+        "쉬는 중",
+        "(?<![가-힣])쉼(?=[:)]|$)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "GPU 유휴 시간",
+      "why": "The minutes a job's GPUs sat at or under the idle threshold (the weekly summary), in the noun the owner named for idle (GPU 유휴, 2026-11-27); the verb forms (쉰, 쉼, 쉬는 중) read as rest. A GPU 유휴 잡 is the other measure, a job whose GPUs all sat idle for the rule's hours."
+    },
+    {
+      "not": [
+        "\\d[\\d,.]* ?GPU ?시간"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "GPU 시간",
+      "why": "GPU-hours, the one measure of every GPU status message (owner 2026-12-03); the label names what is measured (GPU 할당 시간, GPU 유휴 시간) and the figure says hours (260시간), so a figure never carries \"GPU시간\" as its unit."
     },
     {
       "not": [
@@ -845,6 +1246,53 @@
     },
     {
       "not": [
+        "(?:매시간|매일|봇이|자동으로|최신으로|늘) 고(?:치|칩|쳐|친)",
+        "고쳐 (?:두|씁|쓰|씀)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "갱신",
+      "why": "A message, record or pin the bot refreshes is 갱신됩니다 (owner, 2026-11-29); 고치다 is to correct a mistake, so \"매시간 고칩니다\" read as hourly errors. Editing a file stays 고칩니다."
+    },
+    {
+      "not": [
+        "사람별"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "사용자별",
+      "why": "The reports' tables head their column 사용자, and sq's USERS column was both 사람별 점유 and 사용자별 점유 (2026-11-29)."
+    },
+    {
+      "not": [
+        "Slurm 잡 알림"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "잡 알림",
+      "why": "The DM of --mail-type, as the Home tab and the docs name it."
+    },
+    {
+      "not": [
+        "계정 이름",
+        "사용자 이름"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "아이디",
+      "why": "A person's login is 아이디 in the bot, the forms and the docs; the connect page called it 계정 이름 and 사용자 이름 too."
+    },
+    {
+      "not": [
+        "사용자별 자원 제한"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "사용자별 자원 한도",
+      "why": "The login node's per-person limits are 한도, as 로그인 노드 한도."
+    },
+    {
+      "not": [
         "도움 채널"
       ],
       "scope": [],
@@ -875,6 +1323,15 @@
     },
     {
       "not": [
+        "(?:폴더|잡의?) 주인"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "소유자",
+      "why": "A folder's or a job's owner, as the disk report's table and the bot name it (owner, 2026-11-30); 주인 is spoken."
+    },
+    {
+      "not": [
         "관리자(?:와 멤버| \\(|만 할 수|가 됩니다| 중 한 명)",
         "함께 관리할 사람"
       ],
@@ -886,60 +1343,569 @@
       "why": "A shared folder's owners were 관리자, the cluster administrators' word, so \"관리자가 승인합니다\" meant two people."
     },
     {
-      "code": {
-        "title": "DOWN_TITLE"
-      },
-      "not": [],
+      "code": "DOWN_TITLE",
+      "not": [
+        "쓸 수 없는 노드",
+        "사용 불가(?:능한)? 노드",
+        "장애 노드"
+      ],
       "scope": [],
-      "title": "중단 노드",
       "title_not": [],
-      "use": "쓸 수 없는 노드",
-      "why": "A drained or down node in a title is 중단 노드 (owner, 2026-11-27); not 장애 노드, since a drain is no failure. Sentences say what it means."
+      "use": "중단 노드",
+      "why": "A drained or down node, in titles and sentences alike (owner, 2026-11-29; the 2026-11-27 split with 쓸 수 없는 노드 in sentences is retired); not 장애 노드, since a drain is no failure."
+    },
+    {
+      "not": [
+        "잡이 (?:도는|돈|돌고 있)",
+        "돌고 있는 내 잡",
+        "도는 (?:모든|긴) 잡",
+        "(?:[가이]|계속|다시|그대로|자동으로|까지|에서) 돕니다",
+        "처음부터 (?:다시 )?돌",
+        "처음부터\\*\\* 돌",
+        "그대로 돌고",
+        "계속 (?:돌 수|돎)",
+        "이어(?:서)? 돌",
+        "잡이 안 돌",
+        "연산이 도는",
+        "(?:코드|작업|컨테이너|스크립트)(?:를|을|로) 돌리",
+        "잡 돌리기",
+        "배포가 돈"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "실행 중인 잡, 실행됩니다",
+      "why": "돌다 is spoken Korean, and its 돕니다 reads first as 돕다 (to help); the reports and the glossary say 실행."
+    },
+    {
+      "not": [
+        "(?:에|까지|되고,) 적어도"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "적더라도",
+      "why": "\"적어도\" after a place or a list reads first as \"at least\"."
+    },
+    {
+      "not": [
+        "배정(?:된|받아|됩니다|해)",
+        "배정(?:한| 노드|-->)",
+        "독점 배정"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "할당",
+      "why": "Slurm's allocation is 할당 everywhere else; 배정 crept in beside it."
+    },
+    {
+      "not": [
+        "환경변수"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "환경 변수",
+      "why": "One spacing, the one the environment pages use."
+    },
+    {
+      "not": [
+        "명단"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "명부",
+      "why": "The roster is 명부 in the bot, the reports and the user docs."
+    },
+    {
+      "not": [
+        "노드에 (?:먼저 )?실행",
+        "master에 실행",
+        "노드에 돌리",
+        "\\)에 먼저 실행"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "노드에서 실행",
+      "why": "A command runs on (에서) a node; 에 reads as running it into the node."
+    },
+    {
+      "not": [
+        "높은 우선순위 QoS",
+        "낮은 QoS"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "팀 QoS, 기본 QoS",
+      "why": "The two QoS kinds are 팀 QoS and 기본 QoS on every page."
+    },
+    {
+      "not": [
+        "처음 비밀번호"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "첫 비밀번호",
+      "why": "처음 is no modifier of a noun here."
+    },
+    {
+      "not": [
+        "관리자가 반영하면"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "관리자가 PR을 병합하면",
+      "why": "What is applied was left unsaid; a request PR is merged."
+    },
+    {
+      "not": [
+        "GPU(?:가|의) (?:실제로 )?한 일"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "사용률, 사용량",
+      "why": "\"What the GPU did\" is a calque; say what is measured."
+    },
+    {
+      "not": [
+        "우선순위 분해"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "우선순위 구성",
+      "why": "\"Breakdown\" calqued."
+    },
+    {
+      "not": [
+        "자리 표시(?!자)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "자리표시자",
+      "why": "The pages' word for a <...> stand-in."
+    },
+    {
+      "not": [
+        "파일\\s+시스템"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "파일시스템",
+      "why": "One spacing, the one every page uses."
+    },
+    {
+      "not": [
+        "(?:용량|파일 수) 상한",
+        "상한에 이르면"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "디스크 한도",
+      "why": "The disk limit is 한도 (상한 is the GPU power cap's word)."
+    },
+    {
+      "not": [
+        "작업자 하나의 몫"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "태스크 하나의 몫",
+      "why": "\"작업자\" (worker) is defined nowhere; the knobs are per task."
+    },
+    {
+      "not": [
+        "가장 새 공지"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "가장 최근 공지",
+      "why": "\"가장 새\" is no Korean."
+    },
+    {
+      "not": [
+        "사람에게 보낸"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "사용자에게 보낸",
+      "why": "The DMs go to the cluster's users."
+    },
+    {
+      "not": [
+        "헬스체크"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "헬스 체크",
+      "why": "One spacing, the one the admin docs use."
+    },
+    {
+      "not": [
+        "불이익은 도(?:움받기|와드리기)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "구제",
+      "why": "A penalty is not \"helped\"; it is remedied."
+    },
+    {
+      "not": [
+        "확인 없이 (?:진행|실행)하는 모드"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "자동 승인 모드",
+      "why": "The agents' mode that runs without asking, as the agent rules name it; the owner found the long phrase awkward (2026-11-27)."
+    },
+    {
+      "not": [
+        "스크래치 공간"
+      ],
+      "scope": [],
+      "title_not": [
+        "스크래치 정리"
+      ],
+      "use": "/scratch 정리",
+      "why": "The scratch purge, named by the path people type; the place is /scratch in titles and sentences alike (owner 2026-12-03)."
+    },
+    {
+      "not": [
+        "I/O 과다"
+      ],
+      "scope": [],
+      "title_not": [
+        "^공유 스토리지 I/O$"
+      ],
+      "use": "공유 스토리지 부하",
+      "why": "The rule is about the load one person's I/O puts on everyone's storage."
+    },
+    {
+      "not": [
+        "로그인 노드 (?:제한|상한)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "로그인 노드 한도",
+      "why": "A limit is 한도, as the disk's (상한 is the GPU power cap's word)."
     },
     {
       "not": [],
       "scope": [],
-      "title": "역할",
+      "title_not": [
+        "접속 횟수 제한",
+        "SSH 접속 제한",
+        "세션 제한"
+      ],
+      "use": "SSH 접속 빈도",
+      "why": "The rule counts how often new SSH connections are opened, not whether one may log in."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "잡 밖 컨테이너",
+        "미관리 컨테이너"
+      ],
+      "use": "Slurm 밖 컨테이너",
+      "why": "A container someone started on a node outside a Slurm job (owner 2026-12-04, the rule its owner is told of); Slurm 밖 is the rule's own word, as its alert's."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "터널링 프로그램",
+        "터널 도구"
+      ],
+      "use": "터널 프로그램",
+      "why": "A program that publishes a service inside the cluster to the outside (ngrok and the like); the rule names the program, the thing the person stops."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "외부 노출 포트",
+        "열린 포트"
+      ],
+      "use": "외부 공개 포트",
+      "why": "A port a person's process listens on that the outside can reach; 공개 says who can reach it, 노출 read as an accident."
+    },
+    {
+      "not": [
+        "새 (?:SSH )?접속[^\\n]*\\(한도 \\d+번\\)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "차단 기준",
+      "why": "The SSH rule's level is where new logins are refused (owner 2026-12-03); 한도 is the disk's and the login node's word, one concept each."
+    },
+    {
+      "not": [
+        "디스크 시간의 \\d",
+        "디스크 시간 중 내 몫"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "I/O 점유율",
+      "why": "A person's or a job's share of the time a shared disk spent on reads and writes (owner 2026-12-03); 디스크 시간 was a word nobody knew, 디스크 사용량 is the space."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "낼 수 있는 잡 수"
+      ],
+      "use": "제출 잡 한도",
+      "why": "The cap counts queued and running jobs together, as a 한도."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "구성원 기간"
+      ],
+      "use": "소속 기간 종료",
+      "why": "What acts on a person is the end of their membership, not the period itself."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "지난 \\{?\\w*\\}?일 GPU 사용"
+      ],
+      "use": "주간 GPU 사용",
+      "why": "The weekly summary's card, one fixed name in Slack and the docs; its period goes in the header's date."
+    },
+    {
+      "code": "PAST_TITLE",
+      "not": [
+        "경고 수준을 넘은 사용량",
+        "경고 수준을 넘은 (?:사람|사용자)",
+        "경고 수준 초과 사용량"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "경고 수준 초과 사용자",
+      "why": "A part of the disk card, naming the people it lists (owner 2026-12-03, one title rule \"[qualifier] [subject]\", cluster_tools.cards.TITLES)."
+    },
+    {
+      "code": "PROJECTS_TITLE",
+      "not": [
+        "경고 수준을 넘은 프로젝트"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "경고 수준 초과 프로젝트",
+      "why": "As the people's part, for the projects."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "가득 차 가는"
+      ],
+      "use": "여유 공간 부족",
+      "why": "A filesystem near full, as a title (owner, 2026-11-28, on \"가득 차 가는 공간\"); the disk card's part of it was retired 2026-12-01."
+    },
+    {
+      "code": "CLEANUP_TITLE",
+      "not": [
+        "정리하면 좋을 폴더"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "정리 후보 폴더",
+      "why": "The folders unused past the stale period, largest and oldest first."
+    },
+    {
+      "code": "OTHERS_TITLE",
+      "not": [
+        "명부에 없는 계정",
+        "명부 외 계정"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "시스템 및 기타 계정",
+      "why": "root, the services and people who left, on a disk (owner 2026-12-03)."
+    },
+    {
+      "not": [
+        "중단 노드 \\(drain, down\\)",
+        "대기 중인 잡 \\(최대\\)",
+        "사용자별 GPU 잡 \\(실행 중\\)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "중단 노드, 자동 취소 잡, 최대 대기 중인 잡, 사용자별 실행 중인 GPU 잡, 프로젝트별 사용량",
+      "why": "The state is in the table's 상태 column, the qualifier before the subject."
+    },
+    {
+      "not": [],
+      "scope": [
+        "roles/cluster_tools_lib/",
+        "roles/cluster_bot/",
+        "roles/slurm_usage_report/"
+      ],
+      "title_not": [
+        "[가-힣](?:는|은|을|던|된|될|(?<![역분])할) "
+      ],
+      "use": "명사형 제목 (관형절 대신 명사 - 경고 수준 초과, 여유 공간 부족)",
+      "why": "A clause in a title (\"가득 차 가는 공간\", \"경고 수준을 넘은 사용량\") reads as a sentence cut short; its noun says it."
+    },
+    {
+      "not": [],
+      "scope": [],
       "title_not": [
         "(?<![가-힣])하는 일"
       ],
+      "use": "역할",
       "why": "A table's or heading's \"하는 일\" is the thing's role."
     },
     {
       "not": [],
       "scope": [],
-      "title": "사용법, 확인 방법, 변경 방법 (동작의 명사 + 방법)",
       "title_not": [
         "[가-힣]+는 법"
       ],
+      "use": "사용법, 확인 방법, 변경 방법 (동작의 명사 + 방법)",
       "why": "\"쓰는 법\", \"보는 법\", \"바꾸는 법\" are sentences cut short; the noun says it."
     },
     {
       "not": [],
       "scope": [],
-      "title": "내용",
       "title_not": [
         "보여 주는 것"
       ],
+      "use": "내용",
       "why": "What a command shows, as a table header."
     },
     {
       "not": [],
       "scope": [],
-      "title": "용도",
       "title_not": [
         "두는 것"
       ],
+      "use": "용도",
       "why": "What a place is for, as a table header."
     },
     {
       "not": [],
       "scope": [],
-      "title": "대상 노드",
       "title_not": [
         "받는 노드"
       ],
+      "use": "대상 노드",
       "why": "The nodes a step applies to, as a table header."
+    },
+    {
+      "not": [
+        "끝나는 날(?!짜)",
+        "(?:사용|계정)[^\\n]{0,6}마지막 날(?!짜)",
+        "마지막 날(?:로부터| 다음 날|을 미리)",
+        "\\d에 끝남"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "종료일",
+      "why": "The day a membership ends (the roster's ends), as the leave form, the DM and usage say it."
+    },
+    {
+      "not": [
+        "봇(?:의|이 올린) 글",
+        "글 하나",
+        "이어지는 이야기",
+        "(?:채널|이 채널)의 글",
+        "같은 글을",
+        "글은 자동으로",
+        "글자로만 적",
+        "에 글을 올리",
+        "그 글의 스레드"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "메시지",
+      "why": "A Slack message is a 메시지, its discussion the thread; 글 and 이야기 read as a translation."
+    },
+    {
+      "not": [
+        "안 쓴 기간"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "미사용 기간",
+      "why": "A folder's or a file's time since it was last used, as a noun."
+    },
+    {
+      "not": [
+        "한도 가까움"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "한도 근접",
+      "why": "A status, as a noun (한도 도달, 한도 초과)."
+    },
+    {
+      "not": [
+        "(?:가장 )?많이 쓰는 (?:분|사람|사용자)",
+        "사용량 상위",
+        "GPU (?:할당 )?시간 상위"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "상위 사용자",
+      "why": "The people using the most of something, the one title of every status message's top list (owner 2026-12-03, superseding 사용량 상위 of 2026-11-30); the message's own title says what is measured and each figure its unit (\"Top users\" in dashboards and sreport)."
+    },
+    {
+      "not": [
+        "규칙마다(?:의| 내 현황)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "규칙별",
+      "why": "\"~마다의\" reads as a translation; the usage command says 규칙별."
+    },
+    {
+      "not": [
+        "셸을 받(?:으|겠|는)",
+        "셸 받기"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "셸을 열다",
+      "why": "\"get a shell\", translated word for word."
+    },
+    {
+      "not": [
+        "밴 해제",
+        "접속이 (?:잠시 )?막(?:힙|혔|힌)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "차단",
+      "why": "The bot, the unban form and the docs call a refused address or login 차단."
+    },
+    {
+      "not": [
+        "한도에 닿"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "도달",
+      "why": "\"reach a limit\", translated word for word; the statuses say 한도 도달."
+    },
+    {
+      "not": [
+        "GPU를 (?:붙잡고|잡아 두는|계속 잡고|한 번만 잡고)"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "점유",
+      "why": "Holding GPUs is 점유, as the GPU session rules say it."
+    },
+    {
+      "not": [
+        "표준출력"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "표준 출력",
+      "why": "Spaced, as 표준 오류."
     }
   ],
   "threads": {

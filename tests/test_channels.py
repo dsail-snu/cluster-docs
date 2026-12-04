@@ -100,7 +100,7 @@ class TheRealGuides(unittest.TestCase):
         self.assertEqual(names, ", ".join(short for short, _ in channels.REPORTS.values()))
         status = channels.document(DATA)["channels"]["status"]
         self.assertIn(names, json.dumps(status, ensure_ascii=False))
-        self.assertIn(channels.site_blocks.IDLE_JOB, json.dumps(status, ensure_ascii=False))
+        self.assertIn(channels.site_blocks.term(DATA, "idle_job"), json.dumps(status, ensure_ascii=False))
 
 
 if __name__ == "__main__":

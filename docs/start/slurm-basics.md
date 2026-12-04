@@ -4,7 +4,7 @@ Slurm을 **한 번도 써 보지 않은 사람**을 위한 문서입니다. 개�
 
 ## Slurm이란 (GPU에 바로 접속하지 않는 이유)
 
-여러 사람이 여러 대의 GPU 노드를 나눠 씁니다. 각자 마음대로 GPU 노드에 접속해서 코드를 돌리면:
+여러 사람이 여러 대의 GPU 노드를 나눠 씁니다. 각자 마음대로 GPU 노드에 접속해서 코드를 실행하면:
 
 - 누가 어떤 GPU를 쓰는지 알 수 없고,
 - 두 사람이 같은 GPU를 동시에 써서 메모리 부족(OOM)으로 둘 다 죽고,
@@ -14,7 +14,7 @@ Slurm을 **한 번도 써 보지 않은 사람**을 위한 문서입니다. 개�
 "GPU 2장 주세요. 이 명령을 실행해 주세요"라고 **작업(job)을 제출(submit)** 하기만 하면 Slurm이:
 
 1. 조건에 맞는 빈 노드를 찾고,
-2. 그 자원을 나에게 **독점 배정(allocation)** 하고,
+2. 그 자원을 나에게 **독점 할당(allocation)** 하고,
 3. 명령을 실행하고,
 4. 끝나면 자원을 회수합니다.
 
@@ -29,8 +29,8 @@ Slurm을 **한 번도 써 보지 않은 사람**을 위한 문서입니다. 개�
 | **Partition (파티션)** | 노드들의 묶음(큐). 이 클러스터에서는 Slurm이 GPU 타입을 보고 알맞은 파티션을 골라 주므로 **사용자가 직접 적지 않습니다.** |
 | **GRES** | "Generic RESource". GPU 같은 특수 자원. `--gres=gpu:<GPU 타입>:2` = "그 타입 GPU 2장". |
 | **QoS** | "Quality of Service". 잡의 우선순위, 한도, 선점 권한을 정하는 등급. 기본 QoS는 선점될 수 있고, 팀마다 팀 QoS가 있습니다. 내 것은 **`qos`** 로 확인합니다. -> [QoS](../reference/slurm.md#qos) |
-| **선점 (preemption)** | 높은 QoS 잡이 낮은 QoS 잡의 자원을 가져가는 것. 밀려난 잡은 큐로 돌아가 처음부터 다시 돕니다. -> [선점](../reference/slurm.md#선점) |
-| **Allocation (할당)** | Slurm이 나에게 배정한 자원 한 묶음. 그 안에서 여러 명령(step)을 실행할 수 있습니다. |
+| **선점 (preemption)** | 팀 QoS 잡이 기본 QoS 잡의 자원을 가져가는 것. 선점된 잡은 큐로 돌아가 처음부터 다시 실행됩니다. -> [선점](../reference/slurm.md#선점) |
+| **Allocation (할당)** | Slurm이 나에게 할당한 자원 한 묶음. 그 안에서 여러 명령(step)을 실행할 수 있습니다. |
 
 ## 가장 많이 쓰는 명령 4개
 
@@ -78,16 +78,16 @@ srun --qos=<팀 QoS> --time=01:00:00 \
 
 `<팀 QoS>`는 `qos`로, `<GPU 타입>`은 `sq` 또는 `sinfo -o "%G"`로 확인합니다.
 
-셸이 뜨면 배정된 GPU가 보입니다.
+셸이 뜨면 할당된 GPU가 보입니다.
 
 ```bash
-nvidia-smi                     # 배정된 GPU 확인
+nvidia-smi                     # 할당된 GPU 확인
 echo $CUDA_VISIBLE_DEVICES     # 나에게 보이는 GPU 인덱스
 python -c "import torch; print(torch.cuda.get_device_name(0))"
 exit                           # 끝나면 반드시 나가서 자원 반납
 ```
 
-- `--pty bash -i`: 대화형 셸을 받겠다는 뜻입니다.
+- `--pty bash -i`: 대화형 셸을 열겠다는 뜻입니다.
 - **파티션, CPU, 메모리는 적지 않습니다(규정).** Slurm이 GPU 수에 맞춰 CPU와 메모리를 자동 할당합니다. 파티션과 CPU는 적어도 무시되고, 메모리를 적으면 제출이 거부됩니다. -> [자동 할당과 라우팅](../reference/slurm.md#자동-할당과-라우팅)
 
 !!! warning "인터랙티브 셸은 GPU를 계속 점유합니다"
@@ -105,7 +105,7 @@ exit                           # 끝나면 반드시 나가서 자원 반납
 #SBATCH --job-name=resnet            # 잡 이름
 #SBATCH --gres=gpu:<GPU 타입>:1       # GPU 타입:개수 (필수 명시)
 #SBATCH --time=04:00:00              # 최대 실행 시간. 안 적으면 QoS나 파티션의 상한이 적용됩니다
-#SBATCH --output=logs/%x-%j.out      # 표준출력 로그 (%x=잡 이름, %j=JOBID)
+#SBATCH --output=logs/%x-%j.out      # 표준 출력 로그 (%x=잡 이름, %j=JOBID)
 #SBATCH --error=logs/%x-%j.err       # 표준 오류 로그
 
 echo "Host: $(hostname)  |  Job: $SLURM_JOB_ID"
@@ -145,7 +145,7 @@ scancel <JOBID>              # 특정 잡 취소
 scancel --me                 # 내 모든 잡 취소
 scancel --me --state=PD      # 내 대기 중 잡만 취소
 
-scontrol show job <JOBID>    # 잡 상세 (요청 자원, 배정 노드, 상태 이유 등)
+scontrol show job <JOBID>    # 잡 상세 (요청 자원, 할당 노드, 상태 이유 등)
 
 # 끝난 잡의 기록(과거 이력) 보기
 sacct -j <JOBID> --format=JobID,JobName,State,Elapsed,AllocTRES%40
@@ -164,8 +164,8 @@ sacct --starttime=today      # 오늘 내 잡들
 | 출력 | 화면에 바로 | 파일(`--output`)로 |
 
 !!! tip
-    학습은 `sbatch`로 제출하고, 그 잡이 도는 노드에 들어가 보고 싶으면
-    `srun --jobid=<JOBID> --overlap --pty bash -i`로 셸을 받으세요. -> [계산 노드 접속](connect.md#계산-노드에는-내-잡이-도는-노드에만-접속할-수-있습니다)
+    학습은 `sbatch`로 제출하고, 그 잡이 실행 중인 노드에 들어가 보고 싶으면
+    `srun --jobid=<JOBID> --overlap --pty bash -i`로 셸을 여세요. -> [계산 노드 접속](connect.md#계산-노드에는-내-잡이-도는-노드에만-접속할-수-있습니다)
 
 ## 특히 기억할 점
 

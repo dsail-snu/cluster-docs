@@ -9,12 +9,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import site_blocks  # noqa: E402
 
 DATA = {
-    "commands": {"tool": {"summary": "s", "usage": "tool", "options": [
+    "commands": {"tool": {"summary": "s", "summary_ko": "도구", "usage": "tool", "options": [
         {"flags": ["-a", "--all"], "metavar": "", "help": "everything"},
-        {"flags": ["-u", "--user"], "metavar": "LOGIN", "help": "one person | theirs"}]}},
-    "policy": {"stale_days": 60, "grace_days": 14, "warn_fraction": 0.9, "idle_hours": 2,
-               "cancel_after_hours": 6, "cancel_warn_hours": 1, "idle_notify": ["mention"],
-               "interactive_team_qos": True},
+        {"flags": ["-u", "--user"], "metavar": "LOGIN", "help": "one person | theirs"}], "subcommands": [
+        {"name": "part", "summary_ko": "한 부분", "options": [{"flags": ["--deep"], "metavar": "", "help": "deeper"}]}]}},
+    "policy": {"stale_days": 60, "grace_days": 14, "warn_fraction": 0.9, "interactive_team_qos": True},
+    "terms": [{"id": "idle_job", "use": "GPU 유휴 잡", "not": []}],
+    "rules": [
+        {"id": "gpu-idle", "title": "GPU 유휴 잡", "action": "notice, cancel", "check": "tool part",
+         "anchor": "policy/rules/#gpu-idle", "active": True,
+         "values": {"slurm_usage_report_idle_hours": 2, "slurm_usage_report_cancel_after_hours": 6,
+                    "slurm_usage_report_cancel_warn_hours": 1}},
+        {"id": "scratch-purge", "title": "/scratch 정리", "action": "purge", "check": "tool", "active": True,
+         "anchor": "policy/rules/#scratch", "values": {"scratch_space_stale_days": 60, "scratch_space_grace_days": 14}},
+        {"id": "ssh-rate", "title": "SSH 접속 빈도", "action": "notice, refuse", "check": "tool", "active": True,
+         "anchor": "policy/rules/#ssh-rate",
+         "values": {"ssh_rate_refuse_sessions": 100, "ssh_rate_window_minutes": 10, "ssh_rate_block_minutes": 10,
+                    "ssh_rate_block_max_minutes": 60, "ssh_rate_mode": "refuse", "cluster_user_warn_fraction": 0.9}},
+        {"id": "queued-jobs", "title": "제출 잡 한도", "action": "refuse", "check": "tool", "active": True,
+         "anchor": "policy/rules/#submit", "values": {}},
+    ],
     "slurm": {"kill_wait_seconds": 30, "preempt_grace_seconds": 30, "sigkill_after_seconds": 60},
     "quota": {"/data": {"block_hard_tib": 2.0, "block_warn_tib": 1.8, "inode_hard": 6000000, "inode_warn": 5400000}},
     "reports": {"usage": "hourly", "weekly": "Mon *-*-* 09:00:00", "disk": "*-*-* 08:30:00"},
@@ -30,36 +44,73 @@ class Blocks(unittest.TestCase):
         self.assertIn("one person \\| theirs", out)
         self.assertNotIn("old", out)
 
-    def test_the_idle_rule_says_whether_a_cancel_is_active(self):
-        on = dict(DATA, policy=dict(DATA["policy"], idle_hours=2, cancel_after_hours=6, cancel_warn_hours=1,
-                                    idle_notify=["mention"]))  # fmt: skip
-        off = dict(DATA, policy=dict(on["policy"], cancel_after_hours=0))
-        self.assertIn("할당받은 GPU를 **6시간** 동안 쓰지 않은 잡은 자동으로 취소", site_blocks.idle_rule(on))
-        self.assertIn("**1시간 전**", site_blocks.idle_rule(on))
-        self.assertIn("자동으로 취소하지는 않습니다", site_blocks.idle_rule(off))
+    @staticmethod
+    def ruled(rule_id, active=True, action=None, **values):
+        """DATA with the rule RULE_ID changed: its values, whether it runs, its action."""
+        return dict(DATA, rules=[
+            dict(r, active=active, action=action or r["action"], values={**r["values"], **values})
+            if r["id"] == rule_id else r for r in DATA["rules"]])  # fmt: skip
 
-    def test_the_idle_rule_claims_no_channel_and_follows_whether_anyone_is_told(self):
-        """How the owner of a job leaving its GPUs idle is told is the cluster's setting (policy.idle_notify:
-        a mention in the hourly report, or a DM); the rule never names one, and with none
-        set it says the report only lists the job."""
-        def told(how):
-            return site_blocks.idle_rule(dict(DATA, policy=dict(DATA["policy"], idle_notify=how)))
-        for how in (["mention"], ["dm"], ["mention", "dm"]):
-            self.assertIn("쓰지 않으면** 알려 드립니다.", told(how))
-            self.assertNotIn("DM", told(how))
-            self.assertNotIn("멘션", told(how))
-        self.assertIn("리포트에 표시됩니다", told([]))
-        with self.assertRaisesRegex(ValueError, "idle_rule"):
-            told(["email"])
+    def test_the_idle_rule_says_whether_a_cancel_is_active(self):
+        on = self.ruled("gpu-idle")
+        off = self.ruled("gpu-idle", slurm_usage_report_cancel_after_hours=0)
+        self.assertIn("할당받은 GPU를 **6시간** 동안 쓰지 않은 잡은 자동으로 취소", site_blocks.idle_rule(on))
+        self.assertIn("**2시간 넘게**", site_blocks.idle_rule(on).replace(" 쓰지 않으면", ""))
+        self.assertIn("**1시간 전**", site_blocks.idle_rule(on))
+        self.assertIn("GPU 유휴 잡을 자동으로 취소하지는 않습니다", site_blocks.idle_rule(off))
+
+    def test_the_idle_rule_claims_no_channel_and_follows_the_register(self):
+        """How the owner of a job leaving its GPUs idle is told is the cluster's (a DM); the
+        rule never names one. A register whose action holds no notice says the report only
+        lists the job, and a rule the cluster does not run says so."""
+        told = site_blocks.idle_rule(self.ruled("gpu-idle"))
+        self.assertIn("쓰지 않으면** 알려 드립니다.", told)
+        self.assertNotIn("DM", told)
+        self.assertNotIn("멘션", told)
+        self.assertIn("리포트에 표시됩니다", site_blocks.idle_rule(self.ruled("gpu-idle", action="cancel")))
+        self.assertIn("알리거나 취소하지 않습니다", site_blocks.idle_rule(self.ruled("gpu-idle", active=False)))
+
+    def test_a_rule_is_stated_from_the_registers_values(self):
+        """The pages typed each rule's numbers apart from the register `usage` and the DMs
+        act on (2026-12-04: the docs still named retired commands and how people were told then)."""
+        self.assertEqual(site_blocks.body(DATA, "rule:gpu-idle"), site_blocks.idle_rule(DATA))
+        self.assertEqual(site_blocks.body(DATA, "rule:gpu-idle:title"), "GPU 유휴 잡\n")
+        self.assertEqual(site_blocks.body(DATA, "rule:gpu-idle:check"), "`tool part`\n")
+        self.assertIn("**60일 동안", site_blocks.body(DATA, "rule:scratch-purge"))
+        self.assertIn("**14일 뒤**", site_blocks.body(DATA, "rule:scratch-purge"))
+        ssh = site_blocks.body(DATA, "rule:ssh-rate")
+        self.assertIn("**10분 동안 새 SSH 접속을 100번**", ssh)
+        self.assertIn("**10분 동안 차단**", ssh)
+        self.assertIn("최대 60분", ssh)
+        self.assertIn("차단 기준의 90%", ssh)
+        warn = site_blocks.body(self.ruled("ssh-rate", ssh_rate_mode="warn"), "rule:ssh-rate")
+        self.assertNotIn("차단", warn, "a rule that only counts refuses nothing")
+        self.assertIn("제한하지는 않습니다", site_blocks.body(self.ruled("ssh-rate", active=False), "rule:ssh-rate"))
+        capped = dict(DATA, policy=dict(DATA["policy"], max_submit_jobs=500))
+        self.assertIn("**500개**", site_blocks.body(capped, "rule:queued-jobs"))
+        self.assertIn("한도는 없습니다", site_blocks.body(DATA, "rule:queued-jobs"))
+        for bad in ("rule:no-such", "rule:gpu-idle:values", "rule:queued-jobs:nope"):
+            with self.assertRaises(SystemExit):
+                site_blocks.body(DATA, bad)
+
+    def test_a_span_of_hours_reads_as_the_pages_say_it(self):
+        self.assertEqual([site_blocks._hours(h) for h in (2, 0.5, 1.5, 0.25)], ["2시간", "30분", "1시간 30분", "15분"])
+
+    def test_a_term_is_the_glossarys_word(self):
+        self.assertEqual(site_blocks.body(DATA, "term:idle_job"), "GPU 유휴 잡\n")
+        with self.assertRaises(SystemExit):
+            site_blocks.body(DATA, "term:no_such")
 
     def test_the_services_as_the_cluster_runs_them_and_never_an_address(self):
         def with_(**svc):
             base = {"portal": True, "overview": "클러스터", "menu": ["Grafana"], "dashboard": True}
-            return dict(DATA, services={**base, **svc})
+            return dict(DATA, commands={**DATA["commands"], "sq": {"summary_ko": "큐"}, "usage": {
+                "summary_ko": "현황", "subcommands": [{"name": "gpu", "summary_ko": "GPU"}]}}, services={**base, **svc})
         self.assertIn("상단 메뉴의 **Grafana**", site_blocks.service(with_(), "dashboard"))
         self.assertIn("**클러스터** 페이지", site_blocks.service(with_(), "overview"))
         self.assertIn("관리자에게 문의", site_blocks.service(with_(portal=False), "dashboard"))
         self.assertIn("운영하지 않습니다", site_blocks.service(with_(dashboard=False), "dashboard"))
+        self.assertIn("`sq`와 `usage gpu`로", site_blocks.service(with_(dashboard=False), "dashboard"))
         self.assertIn("`sq`", site_blocks.service(with_(portal=False, overview=""), "overview"))
         self.assertIn("홈 탭", site_blocks.service(with_(job_notices=True, bot=True), "job_notices"))
         self.assertNotIn("홈 탭", site_blocks.service(with_(job_notices=True, bot=False), "job_notices"))
@@ -83,6 +134,9 @@ class Blocks(unittest.TestCase):
             self.assertIn(board["uid"], site_blocks.DASHBOARDS, f"say what {board['title']} shows")
         svc = {"dashboard": False, "dashboards": site["services"]["dashboards"]}
         self.assertIn("운영하지 않습니다", site_blocks.dashboards(dict(DATA, services=svc)))
+        shown = site_blocks.dashboards(site)
+        self.assertNotRegex(shown, r"[{}]", "every name a line holds is filled")
+        self.assertIn("`usage disk`", shown)
 
     def test_the_sessions_rule_says_whether_submit_checks_it(self):
         on = dict(DATA, policy=dict(DATA["policy"], interactive_team_qos=True))
@@ -92,7 +146,7 @@ class Blocks(unittest.TestCase):
 
     def test_the_limits_appear_when_the_cluster_sets_them(self):
         none = dict(DATA, quota={})
-        self.assertIn("상한은 없습니다", site_blocks.quota_section(none))
+        self.assertIn("디스크 한도는 없습니다", site_blocks.quota_section(none))
         self.assertIn("디스크 리포트(매일 08:30)", site_blocks.quota_section(none))
         self.assertEqual(site_blocks.quota_each(none, "/scratch"), "\n")
         q = {"/home": {"block_hard_tib": 10.0, "block_warn_tib": 9.0, "inode_hard": 30000000, "inode_warn": 27000000}}
@@ -101,7 +155,12 @@ class Blocks(unittest.TestCase):
         self.assertIn("| `/home` | 10 TB | 3,000만개 |", text)
         self.assertIn("새 잡 제출도 보류", text)
         self.assertNotIn("보류", site_blocks.quota_section(dict(on, policy=dict(on["policy"], submit_holds_disk=False))))
-        self.assertEqual(site_blocks.quota_each(on, "/home"), "한 사람에 10 TB까지 쓰실 수 있고, \n")
+        self.assertEqual(site_blocks.quota_each(on, "/home"), "한 사람에 10 TB까지 쓰실 수 있고,\n")
+        small = {"/": {"block_hard_tib": 0.02, "block_warn_tib": 0.018, "inode_hard": 58593, "inode_warn": 52733}}
+        both = site_blocks.quota_section(dict(on, quota={**small, **q}))
+        self.assertIn("| 로그인 노드의 `/` | 20 GB | 58,593개 |", both, "a path that does not say whose it is, and a size under 1 TB")
+        self.assertIn("1 TB당 300만개", both, "the ratio is the largest filesystem's, not a rounded small one's")
+        self.assertEqual(site_blocks.body(dict(on, quota={**small, **q}), "quota:ratio"), "300만\n")
 
     def test_the_bot_as_the_cluster_runs_it(self):
         bot = {"command": "/c", "subcommands": [{"name": n, "help": n} for n in ("unban", "leave", "data", "help")]}
@@ -213,8 +272,8 @@ class Blocks(unittest.TestCase):
 
 
 class EveryCommand(unittest.TestCase):
-    """The reference listed options for sq and qos only; disk-usage, gpu-usage and
-    scratch-space had none (2026-11-27 audit)."""
+    """The reference listed options for sq and qos only (2026-11-27 audit); and a command
+    with subcommands (usage disk) had its parts named nowhere (2026-12-04)."""
 
     def test_every_commands_options_under_its_heading(self):
         data = dict(DATA, commands={**DATA["commands"], "other": {"summary_ko": "x", "options": []}})
@@ -222,14 +281,24 @@ class EveryCommand(unittest.TestCase):
         self.assertIn("#### `other`의 옵션", out)
         self.assertIn("#### `tool`의 옵션", out)
         self.assertIn("| `-a`, `--all` | everything |", out)
+        self.assertIn("#### `tool part`의 옵션\n\n| 옵션 | 설명 |\n|---|---|\n| `--deep` | deeper |", out)
+
+    def test_a_subcommand_is_named_and_listed_as_people_type_it(self):
+        self.assertEqual(site_blocks.body(DATA, "command:tool:part"), "`tool part`\n")
+        self.assertEqual(site_blocks.body(DATA, "command:tool:part:what"), "한 부분\n")
+        self.assertEqual(site_blocks.body(DATA, "command:tool:what"), "도구\n")
+        self.assertIn("| `--deep` | deeper |", site_blocks.body(DATA, "options:tool:part"))
+        self.assertIn("| `tool part` | 한 부분 |", site_blocks.commands_table(DATA))
+        with self.assertRaises(SystemExit):
+            site_blocks.body(DATA, "command:tool:gone")
 
     def test_the_reference_shows_every_cluster_commands_options(self):
         import json
 
         real = json.loads(site_blocks.DATA.read_text())
         page = (site_blocks.ROOT / "docs/reference/slurm.md").read_text()
-        for command in real["commands"]:
-            self.assertIn(f"#### `{command}`의 옵션", page, "options:all on docs/reference/slurm.md")
+        for name in site_blocks.command_names(real):
+            self.assertIn(f"#### {site_blocks.command(real, name)}의 옵션", page, "options:all on docs/reference/slurm.md")
 
 
 class FromTheData(unittest.TestCase):
@@ -237,8 +306,9 @@ class FromTheData(unittest.TestCase):
     and a value the page's prose cannot hold is refused."""
 
     def data(self, **policy):
-        return dict(DATA, policy=dict(DATA["policy"], **policy), commands={**DATA["commands"], "disk-usage": {
-            "summary_ko": "내 사용량", "options": []}}, messages={"hold_ended": "Ended on", "hold_disk": "Disk on"},
+        return dict(DATA, policy=dict(DATA["policy"], **policy), commands={**DATA["commands"], "usage": {
+            "summary_ko": "현황", "options": [], "subcommands": [{"name": "disk", "summary_ko": "내 사용량", "options": []}]}},
+            messages={"hold_ended": "Ended on", "hold_disk": "Disk on"},
             storage={"/home": {"read_bps": 1272070703, "write_bps": 894575285, "read_iops": 1587, "write_iops": 483}},
             services={"bot": True}, bot={"command": "/c", "subcommands": [{"name": "join"}, {"name": "unban"}]})  # fmt: skip
 
@@ -249,8 +319,8 @@ class FromTheData(unittest.TestCase):
                 site_blocks.body(self.data(gpus_per_node=bad), "policy:gpus_per_node")
 
     def test_a_command_is_named_only_when_the_cluster_has_it(self):
-        self.assertEqual(site_blocks.body(self.data(), "command:disk-usage"), "`disk-usage`\n")
-        self.assertEqual(site_blocks.body(self.data(), "command:disk-usage:what"), "내 사용량\n")
+        self.assertEqual(site_blocks.body(self.data(), "command:usage:disk"), "`usage disk`\n")
+        self.assertEqual(site_blocks.body(self.data(), "command:usage:disk:what"), "내 사용량\n")
         with self.assertRaises(SystemExit):
             site_blocks.body(self.data(), "command:du-me")
 
@@ -266,7 +336,7 @@ class FromTheData(unittest.TestCase):
         self.assertIn("**500개**", out)
         self.assertIn("### `Ended on`", out)
         self.assertIn("### `Disk on`", out)
-        self.assertIn("`disk-usage`", out, "the disk refusal points at the command")
+        self.assertIn("`usage disk`", out, "the disk refusal points at the command")
         holds = site_blocks.submit_refusals(self.data(submit_holds=True))
         self.assertNotIn("Disk on", holds, "disk holds off")
         self.assertNotIn("개**", holds, "no cap")

@@ -194,7 +194,7 @@ machine <레지스트리 주소> login <사용자명> password <토큰>
 
 | 증상 | 원인과 해결 |
 |---|---|
-| 컨테이너 안에서 GPU가 안 보임 | `--gres=gpu:<GPU 타입>:N`으로 GPU를 요청했는지 확인. 배정된 GPU만 보입니다 |
+| 컨테이너 안에서 GPU가 안 보임 | `--gres=gpu:<GPU 타입>:N`으로 GPU를 요청했는지 확인. 할당된 GPU만 보입니다 |
 | 홈이 안 보임 | `--container-mounts=$HOME:$HOME` 또는 `--container-mount-home` 추가 |
 | 스크래치 데이터가 안 보임 | `--container-mounts=/scratch:/scratch` 추가 |
 | 이미지 받기가 느림 | 한 번 `.sqsh`로 저장한 뒤 재사용 |

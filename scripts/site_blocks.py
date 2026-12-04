@@ -16,11 +16,12 @@ value sits inline, both markers on its line, so it reads inside a sentence or a 
 CI runs it with --check, so a page whose block no longer matches the data fails the build.
 
 Generators:
-  options:CMD     the options of the cluster command CMD, as a table
-  options:all     every cluster command's options, each under its own heading
-  command:CMD     the cluster command CMD, as code: a page names one only through this,
-                  so it never names a command the cluster does not have
-  command:CMD:what  what CMD shows, its Korean summary
+  options:CMD     the options of the cluster command CMD (CMD:SUB of its subcommand SUB), as a table
+  options:all     every cluster command's options, and each subcommand's, under a heading each
+  command:CMD     the cluster command CMD (CMD:SUB: its subcommand, `usage disk`), as code: a
+                  page names one only through this, so it never names a command the cluster
+                  does not have
+  command:CMD:what, command:CMD:SUB:what  what it shows, its Korean summary
   policy:FIELD    one value of site.json policy; warn_percent is warn_fraction as a percent;
                   gpus_per_node the allowed GPUs per node as a list (1, 2, 4, 8)
   storage:M:seq, storage:M:random
@@ -32,11 +33,15 @@ Generators:
   day:NAME        the same with its weekday, as the notices write it: 2026-11-25(수)
   quota:MOUNT:F   a limit of the filesystem at MOUNT: block_hard, block_warn (TB),
                   inode_hard, inode_warn (a count); quota:ratio, files per TB
-  term:idle_job   the one name for a job whose allocated GPUs all sat idle (IDLE_JOB)
-  term:idle_job_title  its title form, for a heading or a bold lead (IDLE_JOB_TITLE)
-  rule:idle       the rule on such jobs as a sentence: that the owner is told from the
-                  idle hours (or, with policy.idle_notify empty, only listed), and the
-                  cancel with its warning, or that no cancel is active (cancel 0)
+  term:ID         the glossary's one word for the entry ID (site.json terms, deepops'
+                  terms_ko.yml): term:idle_job, a job whose allocated GPUs all sat idle
+  rule:ID         the rule ID of the cluster's rule register (site.json rules, deepops'
+                  cluster_tools.rules: what `usage` and the DMs act on) as a sentence, its
+                  values the register's: gpu-idle (told from the idle hours, the cancel with
+                  its warning, or that no cancel is active), scratch-purge, ssh-rate,
+                  queued-jobs; a rule the cluster does not run says so
+  rule:ID:title, rule:ID:check
+                  the rule's title, and the command that shows a person where they stand
   env:table       the users' environment variables: each with its value in a login and
                   in a job (the cluster's one list, user_environment)
   env:NAME        the login value of the variable NAME, inline
@@ -88,19 +93,33 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "site.json"
 # A block may sit indented in a list item: its body takes the BEGIN marker's indent.
-# The one name for a job whose allocated GPUs all sat idle, as deepops' usage report
-# names it (cluster_tools.usage_report.IDLE_JOB). Without "allocated" it reads as a
-# CPU-only job (owner, 2026-11-27); pages write it through term:idle_job, and
-# tests/test_terms.py refuses the old phrasings.
-IDLE_JOB = "할당받은 GPU를 쓰지 않는 잡"
-# Its title form (titles are nouns, owner 2026-11-27): term:idle_job_title in a heading.
-IDLE_JOB_TITLE = "GPU 유휴 잡"
 BLOCK = re.compile(r"^([ ]*)(<!-- BEGIN GENERATED: (\S+) -->\n)(.*?)([ ]*<!-- END GENERATED: \3 -->)", re.S | re.M)
+
+
+def term(data, term_id):
+    """The glossary's one word for the entry TERM_ID (site.json terms): a page writes a
+    name the glossary owns through term:ID, so it changes with the glossary."""
+    for entry in data.get("terms", []):
+        if entry.get("id") == term_id:
+            return entry["use"]
+    raise SystemExit(f"term:{term_id}: the glossary has no such entry (site.json terms)")
+
+
+def _command(data, name):
+    """(entry, shown) of the cluster command NAME ("sq", or "usage:disk" for a
+    subcommand, shown as "usage disk"), refused when the cluster has none of that name."""
+    cmd, _, sub = name.partition(":")
+    entry = data["commands"].get(cmd)
+    if entry and sub:
+        entry = next((s for s in entry.get("subcommands", []) if s["name"] == sub), None)
+    if not entry:
+        raise SystemExit(f"command:{name}: the cluster has no such command (site.json commands)")
+    return entry, f"{cmd} {sub}".strip()
 
 
 def options(data, command):
     rows = ["| 옵션 | 설명 |", "|---|---|"]
-    for o in data["commands"][command]["options"]:
+    for o in _command(data, command)[0]["options"]:
         flags = ", ".join(f"`{f}`" + (f" `{o['metavar']}`" if o["metavar"] and f.startswith("--") else "") for f in o["flags"])
         rows.append(f"| {flags} | {o['help'].replace('|', '\\|')} |")
     return "\n".join(rows) + "\n"
@@ -126,14 +145,18 @@ def gpus_per_node(data):
 
 def command(data, name):
     """The cluster command NAME as code, refused when the cluster has none of that name."""
-    if name not in data["commands"]:
-        raise SystemExit(f"command:{name}: the cluster has no such command (site.json commands)")
-    return f"`{name}`"
+    return f"`{_command(data, name)[1]}`"
+
+
+def command_names(data):
+    """Every cluster command and subcommand, as _command names them, in order."""
+    return [n for c in sorted(data["commands"])
+            for n in [c, *(f"{c}:{s['name']}" for s in data["commands"][c].get("subcommands", []))]]  # fmt: skip
 
 
 def options_all(data):
-    """Every cluster command's options, each under a heading of its own."""
-    return "\n".join(f"#### `{c}`의 옵션\n\n" + options(data, c) for c in sorted(data["commands"]))
+    """Every cluster command's options, and each subcommand's, under a heading of its own."""
+    return "\n".join(f"#### {command(data, n)}의 옵션\n\n" + options(data, n) for n in command_names(data))
 
 
 def _about(n):
@@ -166,30 +189,101 @@ def submit_refusals(data):
                    "내 잡 수는 `squeue --me -h -r | wc -l`로 봅니다.\n")  # fmt: skip
     if p.get("submit_holds"):
         out.append(f"### `{m['hold_ended']}`\n\n"
-                   "소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 그대로 돌고, 로그인은 메시지에 적힌 날까지 남아 있으니 "
+                   "소속 기간이 끝나 새 잡을 낼 수 없습니다. 실행 중인 잡은 계속 실행되고, 로그인은 메시지에 적힌 날까지 남아 있으니 "
                    "그 전에 파일을 옮겨 주세요. 기간이 잘못되었다면 관리자에게 알려 주세요.\n")  # fmt: skip
         if p.get("submit_holds_disk"):
             out.append(f"### `{m['hold_disk']}`\n\n"
-                       "메시지에 적힌 곳에서 용량이나 파일 수가 한도에 닿아, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 쓰기도 실패합니다. "
-                       f"{command(data, 'disk-usage')}로 어디에 얼마나 쓰는지와 정리하면 좋을 폴더를 보고 공간을 비우면, "
-                       "곧 다시 제출할 수 있습니다. 실행 중인 잡은 그대로 돕니다.\n")  # fmt: skip
+                       "메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 쓰기도 실패합니다. "
+                       f"{command(data, 'usage:disk')}로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, "
+                       "곧 다시 제출할 수 있습니다. 실행 중인 잡은 계속 실행됩니다.\n")  # fmt: skip
     return "\n".join(out) or "\n"
 
 
+def rule(data, rule_id):
+    """The entry RULE_ID of the cluster's rule register (site.json rules)."""
+    for entry in data.get("rules", []):
+        if entry["id"] == rule_id:
+            return entry
+    raise SystemExit(f"rule:{rule_id}: the cluster has no such rule (site.json rules)")
+
+
+def _hours(hours):
+    """HOURS as the pages say a span: 2 -> 2시간, 0.5 -> 30분, 1.5 -> 1시간 30분."""
+    minutes = round(hours * 60)
+    h, m = divmod(minutes, 60)
+    return " ".join(part for part in (f"{h}시간" if h else "", f"{m}분" if m else "") if part)
+
+
 def idle_rule(data):
-    p = data["policy"]
-    # How the owner is told (a mention in the report, a DM) is the cluster's setting
-    # (policy.idle_notify) and not stated here; with none, the report only lists the job.
-    if set(p["idle_notify"]) - {"mention", "dm"}:
-        raise ValueError(f"policy.idle_notify {p['idle_notify']!r}: teach scripts/site_blocks.py idle_rule")
-    told = "알려 드립니다" if p["idle_notify"] else "사용 현황 리포트에 표시됩니다"
-    text = f"Slurm 잡이 할당받은 GPU를 **{p['idle_hours']}시간 넘게 쓰지 않으면** {told}."
-    if p["cancel_after_hours"]:
-        text += (f" 할당받은 GPU를 **{p['cancel_after_hours']}시간** 동안 쓰지 않은 잡은 자동으로 취소되며, "
-                 f"취소 **{p['cancel_warn_hours']}시간 전**에 미리 알려 드립니다.")
+    """The rule on jobs leaving their GPUs idle: told from the idle hours (the register's
+    action names a notice), and the cancel with its warning, or that none is active."""
+    r = rule(data, "gpu-idle")
+    v = r["values"]
+    if not r["active"]:
+        return f"{term(data, 'idle_job')}을 따로 알리거나 취소하지 않습니다.\n"
+    told = "알려 드립니다" if "notice" in r["action"] else "사용 현황 리포트에 표시됩니다"
+    text = f"Slurm 잡이 할당받은 GPU를 **{_hours(v['slurm_usage_report_idle_hours'])} 넘게 쓰지 않으면** {told}."
+    if v.get("slurm_usage_report_cancel_after_hours"):
+        text += (f" 할당받은 GPU를 **{_hours(v['slurm_usage_report_cancel_after_hours'])}** 동안 쓰지 않은 잡은 자동으로 취소되며, "
+                 f"취소 **{_hours(v['slurm_usage_report_cancel_warn_hours'])} 전**에 미리 알려 드립니다.")
     else:
-        text += f" {IDLE_JOB}을 자동으로 취소하지는 않습니다."
+        text += f" {term(data, 'idle_job')}을 자동으로 취소하지는 않습니다."
     return text + "\n"
+
+
+def scratch_rule(data):
+    """The purge of the scratch space: unused for the stale days, told, removed after the grace days."""
+    r = rule(data, "scratch-purge")
+    if not r["active"]:
+        return "오래 쓰지 않은 파일을 자동으로 정리하지는 않습니다.\n"
+    v = r["values"]
+    return (f"**{v['scratch_space_stale_days']}일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 먼저 알려 드린 뒤, "
+            f"그로부터 **{v['scratch_space_grace_days']}일 뒤**까지도 아무도 읽거나 쓰지 않으면 정리합니다.\n")
+
+
+def ssh_rate_rule(data):
+    """The rule on how often one person opens new SSH sessions (ssh_rate_mode: refuse,
+    or warn, which only counts and tells)."""
+    r = rule(data, "ssh-rate")
+    if not r["active"]:
+        return "새 SSH 접속의 빈도를 따로 제한하지는 않습니다.\n"
+    v = r["values"]
+    warn = round(v["cluster_user_warn_fraction"] * 100)
+    text = (f"한 사람이 **{v['ssh_rate_window_minutes']}분 동안 새 SSH 접속을 {count(v['ssh_rate_refuse_sessions'])}번** "
+            "넘게 열면")
+    if v["ssh_rate_mode"] != "refuse":
+        return text + " DM으로 알려 드립니다.\n"
+    return (text + f" 그 사람의 새 접속이 **{v['ssh_rate_block_minutes']}분 동안 차단**됩니다. 차단된 동안에도 접속을 계속 "
+            f"시도하면 차단이 이어지고(처음부터 최대 {v['ssh_rate_block_max_minutes']}분), 시도를 멈추면 그 시간이 지난 뒤 풀립니다. "
+            f"이미 열려 있는 접속은 끊기지 않습니다. 차단 기준의 {warn}%에 이르면 DM으로 미리 알려 드립니다.\n")
+
+
+def queued_rule(data):
+    """The cap on one person's queued and running jobs (policy.max_submit_jobs)."""
+    cap = data["policy"].get("max_submit_jobs")
+    if not rule(data, "queued-jobs")["active"] or not cap:
+        return "한 사람이 제출해 둘 수 있는 잡 수에 따로 한도는 없습니다.\n"
+    return (f"대기 중인 잡과 실행 중인 잡을 합쳐 한 사람이 **{cap:,}개**까지 제출해 둘 수 있습니다. "
+            "배열 잡은 작업 하나하나를 셉니다.\n")
+
+
+# The rules a page states as a sentence, each from the register's own values. A rule
+# without one here is stated by another block (disk: quota:section, login-limits:
+# login:limits, membership-end: policy:leave_grace_days and bot:leave).
+RULE_SENTENCES = {"gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule,
+                  "queued-jobs": queued_rule}  # fmt: skip
+
+
+def rule_block(data, arg):
+    rule_id, _, what = arg.partition(":")
+    entry = rule(data, rule_id)
+    if what == "title":
+        return entry["title"] + "\n"
+    if what == "check":
+        return f"`{entry['check']}`\n"
+    if what or rule_id not in RULE_SENTENCES:
+        raise SystemExit(f"unknown generated block: rule:{arg}")
+    return RULE_SENTENCES[rule_id](data)
 
 
 WEEKDAYS = "월화수목금토일"
@@ -217,15 +311,16 @@ PORTAL_GROUPS = {
     "clusters": "**Clusters**: 브라우저에서 로그인 노드의 터미널을 엽니다.",
 }
 # What each dashboard (site.json services.dashboards, by uid) shows, for a person looking
-# at their own jobs and nodes. tests/test_site_blocks.py holds every exported uid to a line.
+# at their own jobs and nodes ({usage_disk}: the command, as the cluster names it).
+# tests/test_site_blocks.py holds every exported uid to a line.
 DASHBOARDS = {
     "slurm-gpu-allocation": "지금 GPU마다 누가 어떤 잡으로 쓰는지(**Allocations now**), 잡별 GPU 사용률과 메모리, "
-                            "사람별, 팀별 할당. 내 잡이 도는 노드와 GPU를 여기서 찾습니다.",
+                            "사용자별, 팀별 할당. 내 잡이 실행 중인 노드와 GPU를 여기서 찾습니다.",
     "gpu-nodes": "GPU 노드 한 대의 GPU(사용률, 메모리, 온도, 전력)와 CPU, 메모리, 디스크, 네트워크. "
                  "위쪽의 **hostname**에서 노드를 고릅니다.",
     "slurm-scheduler": "클러스터 전체의 노드 상태, 쓰고 있는 CPU와 GPU, 실행 중인 잡과 대기 중인 잡.",
-    "storage-person": "한 사람의 파일시스템별 사용량과 파일 수(경고 수준과 한도), 정리하면 좋을 폴더, 내 잡과 로그인의 I/O를 "
-                      "시간에 따라 봅니다. `disk-usage`가 보여 주는 값입니다. 위쪽의 **user**에서 사람을 고릅니다.",
+    "storage-person": "한 사람의 파일시스템별 사용량과 파일 수(경고 수준과 한도), 정리 후보 폴더, 내 잡과 로그인의 I/O를 "
+                      "시간에 따라 봅니다. {usage_disk}가 보여 주는 값입니다. 위쪽의 **user**에서 사람을 고릅니다.",
     "storage-io": "공유 스토리지(NFS)와 디스크를 누가 얼마나 읽고 쓰는지: 노드별, 잡별(**Top jobs by I/O**).",
     "node-exporter-hosts": "모든 호스트의 자세한 수치(CPU, 메모리, 디스크, 네트워크). 위쪽의 **nodename**에서 "
                            "호스트를 고릅니다.",
@@ -251,7 +346,9 @@ def dashboards(data):
     boards = data["services"]["dashboards"]
     if not data["services"]["dashboard"] or not boards:
         return "웹 대시보드는 운영하지 않습니다.\n"
-    return "".join(f"- **{b['title']}**: {DASHBOARDS.get(b['uid'], '')}".rstrip(": ") + "\n" for b in boards)
+    names = {"usage_disk": command(data, "usage:disk")}
+    return "".join(f"- **{b['title']}**: {DASHBOARDS.get(b['uid'], '').format(**names)}".rstrip(": ") + "\n"
+                   for b in boards)  # fmt: skip
 
 
 def service(data, name):
@@ -269,14 +366,14 @@ def service(data, name):
                     f"여실 수 있습니다. {PORTAL_ADDRESS}\n")
         if svc["dashboard"]:
             return "대시보드 주소는 관리자에게 문의해 주세요.\n"
-        return "웹 대시보드는 운영하지 않습니다. `sq`와 `gpu-usage`로 확인해 주세요.\n"
+        return f"웹 대시보드는 운영하지 않습니다. {command(data, 'sq')}와 {command(data, 'usage:gpu')}로 확인해 주세요.\n"
     if name == "job_notices":
         if not svc["job_notices"]:
             return "잡에 `--mail-type`을 적어도 알림은 보내지 않습니다.\n"
         mute = " 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다." if svc["bot"] else ""
-        return ("잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 주인에게 "
-                "Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 되고, 적어도 "
-                f"받는 사람은 잡의 주인입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다.{mute}\n")
+        return ("잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 소유자에게 "
+                "Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 됩니다. 적더라도 "
+                f"받는 사람은 잡의 소유자입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다.{mute}\n")
     raise SystemExit(f"unknown generated block: service:{name}")
 
 
@@ -307,7 +404,7 @@ def login_limits(data):
     """The login nodes' per-person limits as a sentence (site.json login), or that none is set."""
     parts = login_parts(data)
     if not parts:
-        return "로그인 노드에는 사람별 자원 한도가 따로 걸려 있지 않습니다.\n"
+        return "로그인 노드에는 사용자별 자원 한도가 따로 걸려 있지 않습니다.\n"
     return f"로그인 노드에는 한 사람당 {', '.join(parts)}까지 쓰실 수 있도록 제한이 걸려 있습니다.\n"
 
 
@@ -322,8 +419,9 @@ def bot_subcommands(data):
 
 
 def commands_table(data):
-    """The cluster's own commands as a table, each with its Korean summary (site.json commands)."""
-    return table(("명령", "내용"), [(f"`{c}`", d["summary_ko"]) for c, d in data["commands"].items()])
+    """The cluster's own commands and their subcommands as a table, each with its Korean
+    summary (site.json commands)."""
+    return table(("명령", "내용"), [(command(data, n), _command(data, n)[0]["summary_ko"]) for n in command_names(data)])
 
 
 def report_when(data, name):
@@ -335,26 +433,39 @@ def report_when(data, name):
 
 
 def _tb(tib):
-    return f"{tib:g} TB"
+    """A size the site gives in TiB, as the pages say it: 10 TB, and under one, 20 GB."""
+    return f"{tib:g} TB" if tib >= 1 else f"{round(tib * 1024, -1):g} GB"
+
+
+# How a counted filesystem is named where its path alone does not say whose it is.
+QUOTA_PLACES = {"/": "로그인 노드의 `/`"}
+
+
+def _place(mount):
+    return QUOTA_PLACES.get(mount, f"`{mount}`")
+
+
+def _per_tb(data):
+    """Files per TB of the largest counted filesystem (the smaller ones' round figures hide it)."""
+    q = max(data["quota"].values(), key=lambda v: v["block_hard_tib"])
+    return count(round(q["inode_hard"] / q["block_hard_tib"]))
 
 
 def quota_section(data):
     """The per-person disk limits as the cluster sets them (site.json quota): what happens
-    at a limit, the warning, a table, the files per TB; or that there are none yet."""
+    at a limit, the warning, a table, the files per TB; or that there are none."""
     q, p = data["quota"], data["policy"]
     if not q:
-        return ("사람마다 정해진 용량과 파일 수 상한은 없습니다. 사용량은 Slack 디스크 리포트"
+        return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack 디스크 리포트"
                 f"({report_when(data, 'disk')})로 알려 드립니다.\n")
-    spaces = "과 ".join(f"`{m}`" for m in q) if len(q) == 2 else ", ".join(f"`{m}`" for m in q)
     held = " 새 잡 제출도 보류되니" if p.get("submit_holds_disk") else "니"
-    rows = [(f"`{m}`", f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
-    first = next(iter(q.values()))
+    rows = [(_place(m), f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
     return (
-        f"사람마다 {spaces}에 아래 용량과 파일 수 상한이 있습니다. 상한에 이르면 그 공간에 더 쓸 수 없고{held}, "
-        f"그 전에 정리해 주시면 감사하겠습니다. 상한의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
-        + "| 공간 | 용량 상한 | 파일 수 상한 |\n|---|---|---|\n"
+        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. 한도에 도달하면 그 공간에 더 쓸 수 없고{held}, "
+        f"그 전에 정리해 주시면 감사하겠습니다. 한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
+        + "| 공간 | 용량 한도 | 파일 수 한도 |\n|---|---|---|\n"
         + "".join(f"| {a} | {b} |\n" for a, b in rows)
-        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TB당 {count(round(first['inode_hard'] / first['block_hard_tib']))}개). "
+        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TB당 {_per_tb(data)}개). "
         "작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.\n"
     )
 
@@ -362,7 +473,7 @@ def quota_section(data):
 def quota_each(data, mount):
     """One filesystem's per-person limit as the start of a sentence, or nothing."""
     q = data["quota"].get(mount)
-    return f"한 사람에 {_tb(q['block_hard_tib'])}까지 쓰실 수 있고, \n" if q else "\n"
+    return f"한 사람에 {_tb(q['block_hard_tib'])}까지 쓰실 수 있고,\n" if q else "\n"
 
 
 def bot(data, name):
@@ -402,12 +513,11 @@ def bot(data, name):
 
 def quota(data, arg):
     if arg == "ratio":
-        q = next(iter(data["quota"].values()))
-        return count(round(q["inode_hard"] / q["block_hard_tib"])) + "\n"
+        return _per_tb(data) + "\n"
     mount, _, field = arg.rpartition(":")
     q = data["quota"][mount]
     if field.startswith("block"):
-        return f"{q[field + '_tib']:g} TB\n"
+        return _tb(q[field + "_tib"]) + "\n"
     return count(q[field]) + "\n"
 
 
@@ -447,7 +557,7 @@ def threads_section(data):
             "많은 라이브러리와 빌드 도구는 노드에 달린 CPU 수만큼 스레드나 병렬 작업을 띄웁니다. "
             "로그인 노드나 잡이 받은 CPU는 그보다 적어서, 그대로 두면 받은 CPU를 넘겨 오히려 느려집니다. "
             "그래서 클러스터가 아래 변수를 받은 CPU에 맞게 정해 둡니다.\n\n"
-            "- **계산 스레드**: 로그인 노드에서는 쓸 수 있는 CPU 수, 잡 안에서는 작업자 하나의 몫입니다. "
+            "- **계산 스레드**: 로그인 노드에서는 쓸 수 있는 CPU 수, 잡 안에서는 태스크 하나의 몫입니다. "
             "몫은 `--cpus-per-task`이고, 그것이 없으면 그 노드에서 받은 CPU를 태스크 수나 GPU 수로 나눈 값입니다.\n"
             "- **빌드 병렬 수**: 로그인 노드에서는 쓸 수 있는 CPU 수, 잡 안에서는 그 노드에서 잡이 받은 CPU 수입니다.\n\n"
             "직접 정한 값이 있으면 클러스터는 바꾸지 않습니다. 명령줄의 `make -j`도 그대로 우선합니다. "
@@ -478,10 +588,8 @@ def body(data, name):
     if kind == "options":
         return options(data, arg)
     if kind == "command":
-        cmd, _, what = arg.partition(":")
-        if what == "what":
-            command(data, cmd)
-            return data["commands"][cmd]["summary_ko"] + "\n"
+        if arg.endswith(":what"):
+            return _command(data, arg.removesuffix(":what"))[0]["summary_ko"] + "\n"
         return command(data, arg) + "\n"
     if kind == "storage":
         mount, _, which = arg.rpartition(":")
@@ -492,12 +600,8 @@ def body(data, name):
         return policy(data, arg)
     if kind == "quota":
         return quota(data, arg)
-    if name == "rule:idle":
-        return idle_rule(data)
-    if name == "term:idle_job":
-        return f"{IDLE_JOB}\n"
-    if name == "term:idle_job_title":
-        return f"{IDLE_JOB_TITLE}\n"
+    if kind == "term":
+        return term(data, arg) + "\n"
     if kind == "date":
         return f"{data['dates'][arg]}\n"
     if kind == "day":
@@ -524,6 +628,8 @@ def body(data, name):
         return f"`{data['chat']['channels'][arg]}`\n"
     if name == "rule:sessions":
         return sessions_rule(data)
+    if kind == "rule":
+        return rule_block(data, arg)
     if name == "login:limits":
         return login_limits(data)
     if kind == "bot" and arg in ("section", "unban", "leave", "data", "join", "unban_agents"):

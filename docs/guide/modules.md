@@ -20,7 +20,7 @@ module list                  # 현재 로드된 모듈
 module unload cuda           # 빼기
 module purge                 # 전부 초기화
 module spider cuda           # 검색 (다른 모듈에 딸린 것까지)
-module show cuda/<버전>      # 이 모듈이 어떤 환경변수를 바꾸는지
+module show cuda/<버전>      # 이 모듈이 어떤 환경 변수를 바꾸는지
 ```
 
 | 명령 | 언제 쓰나 |

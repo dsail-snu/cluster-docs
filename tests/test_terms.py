@@ -1,12 +1,13 @@
 """One Korean word for each thing people read, as deepops' glossary gives it
 (scripts/deepops/terms_ko.yml, exported to data/site.json terms): no tracked file uses
 a refused variant. The owner asked for the glossary on 2026-11-27, after "GPU를 쓰지 않는
-잡" read as a CPU-only job. The name of a job whose allocated GPUs all sat idle is also
-site_blocks.IDLE_JOB, which pages write through the term:idle_job block.
+잡" read as a CPU-only job. The name of a job whose allocated GPUs all sat idle is the
+glossary's idle_job, which pages write through the term:idle_job block.
 
-Titles are nouns, sentences stay descriptive (owner, 2026-11-27): an entry's title form
-(GPU 유휴 잡, site_blocks.IDLE_JOB_TITLE) in every title, its sentence form everywhere
-else, the title idioms (title_not) refused in titles, and no title ending a sentence
+Titles are nouns, sentences stay descriptive (owner, 2026-11-27): an entry with a title
+form of its own (none since 2026-11-29: one word in titles and sentences) has it in every
+title and its sentence form everywhere else, the title idioms (title_not) refused in
+titles, and no title ending a sentence
 outside the exempt files (site.json titles). A title here is a Markdown heading, a
 bold-only line or a list item's bold lead, a table header row, or a Slack guide's title,
 table or bookmark (slack/*.md front matter), as deepops' scripts/deepops/terms.py reads
@@ -32,7 +33,10 @@ ENDINGS = re.compile(DATA["titles"]["endings"])
 EXEMPT = tuple(x["path"] for x in DATA["titles"]["exempt"])
 # The files that quote the variants: the exported glossary and this test.
 QUOTING = {"data/site.json", "tests/test_terms.py"}
-TERM_BLOCK = re.compile(r"<!-- BEGIN GENERATED: (term:idle_job\S*) -->[^\n]*?<!-- END GENERATED: \1 -->")
+IDLE_JOB = site_blocks.term(DATA, "idle_job")
+# Where the name is the block's, or the rule register's own title of the rule (a heading
+# tests/test_rules.py holds to the register).
+TERM_BLOCK = re.compile(r"<!-- BEGIN GENERATED: (term:idle_job) -->[^\n]*?<!-- END GENERATED: \1 -->|^#+ .*\{ #gpu-idle \}$")
 PAGES = ("docs/", "snippets/", "slack/")
 
 
@@ -98,7 +102,8 @@ def title_problems(rel, text):
         by_line.setdefault(n, []).append(t)
         shown = bare(t)
         out += [f"{rel}:{n}: title {t!r} -> {e['title']}" for e in FORMED if e["use"] in shown]
-        out += [f"{rel}:{n}: title {t!r} -> {e['title']}" for e in ENTRIES for p in e["title_patterns"] if p.search(shown)]
+        out += [f"{rel}:{n}: title {t!r} -> {e.get('title', e['use'])}"
+                for e in ENTRIES for p in e["title_patterns"] if p.search(shown)]  # fmt: skip
         if re.search("[\uac00-\ud7a3]", shown) and ENDINGS.search(shown) and not rel.startswith(EXEMPT):
             out.append(f"{rel}:{n}: title {t!r} ends a sentence -> a noun")
     for n, line in enumerate(lines, 1):
@@ -125,33 +130,26 @@ class Terms(unittest.TestCase):
     def test_pages_write_the_idle_job_through_its_block(self):
         typed = [f"{p}:{n}" for p, text in texts() if p.startswith(PAGES)
                  for n, line in enumerate(text.splitlines(), 1)
-                 for name in (site_blocks.IDLE_JOB, site_blocks.IDLE_JOB_TITLE)
-                 if name in TERM_BLOCK.sub("", line)]  # fmt: skip
-        self.assertEqual(typed, [], "write <!-- BEGIN GENERATED: term:idle_job --> (or _title) instead")
+                 if IDLE_JOB in TERM_BLOCK.sub("", line)]  # fmt: skip
+        self.assertEqual(typed, [], "write <!-- BEGIN GENERATED: term:idle_job --> instead")
 
     def test_titles_are_nouns_and_sentences_stay_descriptive(self):
         found = [v for p, text in texts() if p.endswith(".md") for v in title_problems(p, text)]
         self.assertEqual(found, [], "titles are nouns (deepops scripts/deepops/terms_ko.yml, titles)")
 
     def test_the_title_rules_catch_what_they_should(self):
-        self.assertTrue(title_problems("a.md", "## 할당받은 GPU를 쓰지 않는 잡\n"))
-        self.assertTrue(title_problems("a.md", "GPU 유휴 잡은 취소됩니다.\n"))
         self.assertTrue(title_problems("a.md", "# 사용 규정이 바뀝니다\n"))
         self.assertTrue(title_problems("a.md", "| 명령 | 하는 일 |\n|---|---|\n"))
-        self.assertFalse(title_problems("a.md", "## GPU 유휴 잡 { #old }\n\n할당받은 GPU를 쓰지 않는 잡은 취소됩니다.\n"))
+        self.assertFalse(title_problems("a.md", "## GPU 유휴 잡 { #old }\n\nGPU 유휴 잡은 취소됩니다.\n"))
         self.assertFalse(title_problems("a.md", "```bash\n# 확인합니다\n```\n"))
         self.assertFalse(title_problems(EXEMPT[0], "### 밖에서 접속이 안 돼요\n"))
 
     def test_the_name_is_the_glossarys_and_the_rule_says_allocated(self):
-        glossary = next(e for e in DATA["terms"] if e.get("id") == "idle_job")
-        self.assertEqual(site_blocks.IDLE_JOB, glossary["use"])
-        self.assertEqual(site_blocks.IDLE_JOB_TITLE, glossary["title"])
-        data = {"policy": {"idle_hours": 2, "cancel_after_hours": 6, "cancel_warn_hours": 1, "idle_notify": ["dm"]}}
-        for policy in (data["policy"], dict(data["policy"], cancel_after_hours=0)):
-            rule = site_blocks.idle_rule({"policy": policy})
-            self.assertEqual(refused(rule), [], rule)
-            self.assertIn("할당받은 GPU를", rule)
-        self.assertEqual(site_blocks.body(data, "term:idle_job"), site_blocks.IDLE_JOB + "\n")
+        self.assertEqual(refused(IDLE_JOB), [], "the glossary's own word")
+        self.assertTrue(refused("할당받은 GPU를 쓰지 않는 잡"), "the phrase the glossary retired")
+        rule = site_blocks.body(DATA, "rule:gpu-idle")
+        self.assertEqual(refused(rule), [], rule)
+        self.assertIn("할당받은 GPU를", rule)
 
 
 if __name__ == "__main__":

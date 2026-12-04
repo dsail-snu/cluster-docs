@@ -16,7 +16,7 @@
 | `scontrol` | 잡, 노드, 파티션 상세 조회와 수정 (`show job`, `show node`) |
 | `sacct` | **끝난 잡을 포함한** 이력 조회 |
 | `sstat` | 실행 중인 잡의 실시간 자원 사용량 |
-| `sprio` | 대기 중인 잡의 우선순위 분해 |
+| `sprio` | 대기 중인 잡의 우선순위 구성 |
 | `sshare` | Fairshare 점수 조회 |
 | `sacctmgr` | 계정, 사용자, QoS, association 조회 |
 | `sreport` | 기간별 사용량 리포트 (GPU 시간 등) |
@@ -26,11 +26,14 @@
 <!-- BEGIN GENERATED: commands:table -->
 | 명령 | 내용 |
 |---|---|
-| `disk-usage` | 내 파일시스템별 사용량과 파일 수, 경고 수준과 한도, 정리하면 좋을 폴더, 최근 I/O |
-| `gpu-usage` | 잡의 GPU가 실제로 한 일: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡) |
-| `qos` | 내가 잡을 낼 수 있는 QoS |
-| `scratch-space` | 스크래치 공간에서 정리될 예정인 내 파일과 그 시점 |
-| `sq` | 큐, 누가 무엇을 쓰는지, 파티션별 남은 자원 |
+| `qos` | 잡 제출에 쓸 수 있는 내 QoS |
+| `sq` | 큐, 사용자별 사용 자원, 파티션별 남은 자원 |
+| `usage` | 규칙별 내 현황 (경고, 한도, 취소) |
+| `usage gpu` | 잡의 실제 GPU 사용: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡) |
+| `usage disk` | 내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일 |
+| `usage io` | 공유 스토리지 I/O 점유율, 내 잡과 로그인 노드 세션의 I/O, 알림 여부 |
+| `usage submit` | 새 잡 거부 여부와 이유: 제출 잡 한도, 제출 보류 |
+| `usage login-node` | 이 로그인 노드의 내 CPU, 메모리, 프로세스 수와 사용자별 자원 한도 |
 <!-- END GENERATED: commands:table -->
 
 옵션은 각 명령의 `--help` 가 항상 최신입니다.
@@ -40,34 +43,6 @@
 클러스터 명령마다의 옵션입니다. 명령의 정의에서 만들어지므로 `--help`와 같습니다.
 
 <!-- BEGIN GENERATED: options:all -->
-#### `disk-usage`의 옵션
-
-| 옵션 | 설명 |
-|---|---|
-| `-u`, `--user` `NAME` | someone else's figures instead of yours |
-| `--hours` `N` | the I/O window, in hours (default 24) |
-| `--top` `N` | rows per table of folders and I/O (default 10) |
-| `--json` | the figures as JSON, for scripts |
-| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
-| `--themes` | list the flavours with a swatch |
-| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
-| `--no-color`, `--no-colour` | the same as --color never |
-| `--ascii` | ASCII glyphs for terminals without UTF-8 |
-| `--wide` | every column at full width, whatever the terminal fits |
-
-#### `gpu-usage`의 옵션
-
-| 옵션 | 설명 |
-|---|---|
-| `--source` `WHERE` | auto (default: Slurm's figures where the job has them, else Prometheus'), slurm or prometheus |
-| `--json` | the figures as JSON, for scripts |
-| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
-| `--themes` | list the flavours with a swatch |
-| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
-| `--no-color`, `--no-colour` | the same as --color never |
-| `--ascii` | ASCII glyphs for terminals without UTF-8 |
-| `--wide` | every column at full width, whatever the terminal fits |
-
 #### `qos`의 옵션
 
 | 옵션 | 설명 |
@@ -77,18 +52,6 @@
 | `-u`, `--user` `NAME` | answer for someone else instead of you |
 | `--usage` | the live usage figures (--no-usage skips the job list) |
 | `--json` | the model as JSON, for scripts (ignores $QOS_OPTIONS) |
-| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
-| `--themes` | list the flavours with a swatch |
-| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
-| `--no-color`, `--no-colour` | the same as --color never |
-| `--ascii` | ASCII glyphs for terminals without UTF-8 |
-| `--wide` | every column at full width, whatever the terminal fits |
-
-#### `scratch-space`의 옵션
-
-| 옵션 | 설명 |
-|---|---|
-| `--root` `DIR` | the scratch space (default: the cluster's, scratch_root in cluster.json) |
 | `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
 | `--themes` | list the flavours with a swatch |
 | `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
@@ -129,6 +92,88 @@
 | `--no-color`, `--no-colour` | the same as --color never |
 | `--ascii` | ASCII glyphs for terminals without UTF-8 |
 | `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's figures instead of yours |
+| `--json` | one object, schema 1 (below) |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage gpu`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's jobs instead of yours |
+| `--source` `WHERE` | auto (default: Slurm's figures where the job has them, else Prometheus'), slurm or prometheus |
+| `--json` | one object, schema 1 (below): jobs, one report each |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage disk`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's figures instead of yours |
+| `--top` `N` | rows per table of folders and scratch files (default 10) |
+| `--json` | one object, schema 1 (below): space, folders, scans, scratch |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage io`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's figures instead of yours |
+| `--hours` `N` | the I/O window, in hours (default 24) |
+| `--top` `N` | rows per table (default 10) |
+| `--json` | one object, schema 1 (below): jobs, logins, nodes, disks |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage submit`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's figures instead of yours |
+| `--json` | one object, schema 1 (below) |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
+
+#### `usage login-node`의 옵션
+
+| 옵션 | 설명 |
+|---|---|
+| `-u`, `--user` `NAME` | someone else's figures instead of yours |
+| `--json` | one object, schema 1 (below) |
+| `--theme` `FLAVOUR` | catppuccin flavour: mocha (default), macchiato, frappe, latte. $CLUSTER_THEME sets it for every cluster command |
+| `--themes` | list the flavours with a swatch |
+| `--color` `WHEN`, `--colour` `WHEN` | always, never or auto (default; $NO_COLOR is honoured) |
+| `--no-color`, `--no-colour` | the same as --color never |
+| `--ascii` | ASCII glyphs for terminals without UTF-8 |
+| `--wide` | every column at full width, whatever the terminal fits |
 <!-- END GENERATED: options:all -->
 
 ## QoS
@@ -140,7 +185,7 @@ QoS(Quality of Service)는 잡의 **우선순위, 한도, 선점 권한**을 정
 | 등급 | 누가 쓰나 | 특징 |
 |---|---|---|
 | **기본 QoS** | 모든 사용자 | `--qos` 를 생략하면 이것으로 제출됩니다. 남는 자원을 쓰는 대신 **선점될 수 있습니다**. 실행 시간 한도가 있습니다 |
-| **팀 QoS** | 팀마다 하나 | 우선순위가 높고, **팀 몫의 GPU 안에서** 기본 QoS 잡을 밀어내고 먼저 돕니다 |
+| **팀 QoS** | 팀마다 하나 | 우선순위가 높고, **팀 몫의 GPU 안에서** 기본 QoS 잡을 선점하고 먼저 실행됩니다 |
 
 이 밖에 운영자의 긴급 대응용 QoS가 있을 수 있습니다. 정확한 이름, 몫, 한도는 바뀔 수 있어 문서에 적지 않습니다. **`qos` 로 확인하세요.**
 
@@ -165,7 +210,7 @@ sbatch --qos=<팀 QoS> job.sbatch    # --qos 생략 시 기본 QoS
 
 ### 팀 몫: `QOSGrpGRES` 로 대기하는 이유
 
-팀 QoS에는 **팀 전체가 동시에 쓸 수 있는 GPU 수** 상한(`GrpTRES`)이 있습니다. 이 한도는 사람마다 따로 걸리지 않고, **그 QoS로 도는 모든 잡의 GPU를 합친 수**에 걸립니다.
+팀 QoS에는 **팀 전체가 동시에 쓸 수 있는 GPU 수** 상한(`GrpTRES`)이 있습니다. 이 한도는 사람마다 따로 걸리지 않고, **그 QoS로 실행 중인 모든 잡의 GPU를 합친 수**에 걸립니다.
 
 그래서 클러스터에 GPU가 남아 있어도 내 잡이 `(QOSGrpGRES)` 사유로 대기할 수 있습니다. 팀 몫을 이미 팀원들이 쓰고 있다는 뜻입니다. `qos` 의 사용량 막대가 바로 이 숫자입니다.
 
@@ -201,7 +246,7 @@ scontrol show config | grep -i '^Priority'
 ### 내 위치 확인
 
 ```bash
-sprio -j <JOBID> -l      # 대기 중인 잡 하나의 우선순위 분해
+sprio -j <JOBID> -l      # 대기 중인 잡 하나의 우선순위 구성
 sprio -l                 # 대기 중인 잡 전체
 ```
 
@@ -231,11 +276,11 @@ Slurm은 "이 QoS가 무엇을 선점하는지"만 기록하고, "무엇에 선�
 ### 선점되면 일어나는 일
 
 1. 잡의 모든 프로세스에 곧바로 **SIGTERM** 이 옵니다. 최소 실행 시간을 보장하지 않으므로 막 시작한 잡도 선점될 수 있습니다.
-2. 유예 시간(`GraceTime`) 동안 잡은 계속 돌 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
+2. 유예 시간(`GraceTime`) 동안 잡은 계속 실행될 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
 3. 유예가 끝나면 Slurm이 잡을 끝내고, 그래도 남은 프로세스는 `KillWait` 뒤 **SIGKILL** 로 종료됩니다. 선점부터 SIGKILL까지 최대 <!-- BEGIN GENERATED: slurm:sigkill_after_seconds -->240<!-- END GENERATED: slurm:sigkill_after_seconds -->초입니다.
 4. 배치 잡은 **requeue** 됩니다. 큐로 돌아가 다시 실행되고, 체크포인트가 있으면 거기서 이어 갑니다.
 
-유예 시간 안에 체크포인트를 저장하세요: `SIGTERM` 을 잡거나(아래), `sbatch --signal` 로 미리 신호를 받습니다. 다시 시작한 잡은 그 체크포인트에서 이어 돌면 됩니다.
+유예 시간 안에 체크포인트를 저장하세요: `SIGTERM` 을 잡거나(아래), `sbatch --signal` 로 미리 신호를 받습니다. 다시 시작한 잡은 그 체크포인트에서 이어서 실행하면 됩니다.
 
 ### 유예 시간 활용: SIGTERM 처리
 
@@ -248,7 +293,7 @@ trap 'touch /scratch/$USER/ckpt.request' TERM
     (클러스터가 `PreemptParameters=send_user_signal` 을 켜 둔 경우는 예외입니다.)
     시간 제한에는 `--signal` 로, 선점에는 `TERM` 트랩으로 대비합니다. 둘 다 대비하려면 `trap <명령> USR1 TERM` 을 쓰세요.
 
-트랩은 마지막 순간을 쓰는 수단일 뿐입니다. **체크포인트를 주기적으로 남기고, 재시작하면 이어서 돌도록** 짜는 것이 근본 대책입니다. -> [스토리지 가이드](../guide/storage.md), [잡 레시피](../guide/job-recipes.md)
+트랩은 마지막 순간을 쓰는 수단일 뿐입니다. **체크포인트를 주기적으로 남기고, 재시작하면 이어서 실행되도록** 짜는 것이 근본 대책입니다. -> [스토리지 가이드](../guide/storage.md), [잡 레시피](../guide/job-recipes.md)
 
 ### 인터랙티브 잡: 재시작 없음
 
@@ -309,7 +354,7 @@ scontrol show job <JOBID> | grep -i tres
 
 잡마다 CPU, GPU, 메모리가 cgroup으로 격리됩니다.
 
-- 다른 잡의 GPU는 **보이지 않습니다**. `nvidia-smi` 에는 내게 배정된 GPU만 나옵니다.
+- 다른 잡의 GPU는 **보이지 않습니다**. `nvidia-smi` 에는 내게 할당된 GPU만 나옵니다.
 - 메모리 한도를 넘으면 그 잡만 OOM으로 종료됩니다. 노드 전체는 안전합니다.
 - 한 자원(GPU, 코어)을 두 잡이 공유하지 않습니다.
 - 한 노드에서 내 마지막 잡이 끝나면 그 노드에 남은 내 프로세스와 임시 파일(`/tmp`, `/dev/shm`)이 정리됩니다.
@@ -364,7 +409,7 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 --container-image=  --container-mounts=  --container-workdir=
 ```
 
-잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 주인에게 Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 되고, 적어도 받는 사람은 잡의 주인입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
+잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 소유자에게 Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 됩니다. 적더라도 받는 사람은 잡의 소유자입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
 
 `--time` 이 파티션 상한보다 길면 제출은 되지만 `PartitionTimeLimit` 사유로 시작하지 못하고 계속 대기합니다. 상한은 `qos` 와 `scontrol show partition` 으로 확인하세요.
 컨테이너 옵션은 [컨테이너 가이드](../guide/containers.md)를 보세요.
@@ -378,7 +423,7 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 | 변수 | 의미 |
 |---|---|
 | `SLURM_JOB_ID` | 잡 ID |
-| `SLURM_JOB_NODELIST` | 배정된 노드 목록 |
+| `SLURM_JOB_NODELIST` | 할당된 노드 목록 |
 | `SLURM_JOB_NUM_NODES` | 노드 수 |
 | `SLURM_NTASKS` / `SLURM_NPROCS` | 태스크 수 |
 | `SLURM_CPUS_PER_TASK` | 태스크당 CPU |

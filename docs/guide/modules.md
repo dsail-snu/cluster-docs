@@ -94,6 +94,7 @@ uv run python train.py        # 프로젝트 환경으로 실행 (활성화가 �
 | 홈 용량이 부족하다 | `uv cache prune` 으로 쓰지 않는 캐시를 정리. 용량 확인은 [스토리지](storage.md) |
 | 환경을 다른 곳에서 재현하고 싶다 | `pyproject.toml`과 `uv.lock`을 함께 두면 `uv sync`로 똑같이 만듭니다 |
 | 이미 conda 환경이 있다 | 그대로 써도 됩니다. 새 프로젝트부터 uv로 옮기는 것을 권장합니다 |
+| `pip`나 `virtualenv` 명령을 쓰고 싶다 | 시스템 `pip`와 `virtualenv`는 제공하지 않습니다. uv 환경에서는 `uv add`나 `uv pip install`을 쓰고, `python3 -m venv`로 만든 환경에서는 그 안의 `pip`를 씁니다 |
 
 ---
 

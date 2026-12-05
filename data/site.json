@@ -803,7 +803,8 @@
   "dates": {
     "home_downtime": "2026-12-09",
     "limits_from": "2026-12-09",
-    "notice_day": "2026-11-25"
+    "notice_day": "2026-11-25",
+    "rules_from": "2026-12-07"
   },
   "environment": [
     {
@@ -822,9 +823,16 @@
       "name": "UV_CACHE_DIR"
     }
   ],
+  "events": {
+    "maintenance": "status"
+  },
   "login": {
     "cpus": 8,
     "memory_gib": 64,
+    "private_dirs": [
+      "/tmp",
+      "/var/tmp"
+    ],
     "tasks": 4096
   },
   "messages": {
@@ -899,7 +907,9 @@
       "active": true,
       "anchor": "policy/rules/#gpu-idle",
       "check": "usage gpu",
+      "forbids": false,
       "id": "gpu-idle",
+      "repeat_hours": 1.0,
       "title": "GPU 유휴 잡",
       "values": {
         "slurm_usage_report_cancel_after_hours": 6,
@@ -913,6 +923,7 @@
       "active": true,
       "anchor": "policy/rules/#disk",
       "check": "usage disk",
+      "forbids": false,
       "id": "disk",
       "title": "디스크 한도",
       "values": {
@@ -925,7 +936,9 @@
       "active": true,
       "anchor": "policy/rules/#scratch",
       "check": "usage disk",
+      "forbids": false,
       "id": "scratch-purge",
+      "repeat_hours": null,
       "title": "/scratch 정리",
       "values": {
         "scratch_space_grace_days": 14,
@@ -937,13 +950,17 @@
       "active": true,
       "anchor": "policy/rules/#io",
       "check": "usage io",
+      "forbids": false,
       "id": "io-heavy",
-      "title": "공유 스토리지 부하",
+      "repeat_hours": 1.0,
+      "title": "공유 스토리지 I/O 과다 점유",
       "values": {
         "io_cancel_spared_share": 0.05,
         "io_mounts": [
           "/home"
         ],
+        "io_over_minutes": 15,
+        "io_slow_minutes": 5,
         "io_slow_seconds": {
           "/home": 0.1
         },
@@ -959,6 +976,7 @@
       "active": true,
       "anchor": "policy/rules/#login",
       "check": "usage login-node",
+      "forbids": false,
       "id": "login-limits",
       "title": "로그인 노드 한도",
       "values": {}
@@ -968,6 +986,7 @@
       "active": true,
       "anchor": "policy/rules/#ssh-rate",
       "check": "usage login-node",
+      "forbids": false,
       "id": "ssh-rate",
       "title": "SSH 접속 빈도",
       "values": {
@@ -982,9 +1001,13 @@
     {
       "action": "notice",
       "active": true,
+      "after_seconds": 0,
+      "alert": "ContainerOutsideSlurm",
       "anchor": "policy/rules/#containers",
       "check": "usage",
+      "forbids": true,
       "id": "container-outside-slurm",
+      "repeat_hours": 24.0,
       "title": "Slurm 밖 컨테이너",
       "values": {
         "container_storage_gc_unused_days": 14
@@ -993,18 +1016,41 @@
     {
       "action": "notice",
       "active": true,
+      "after_seconds": 0,
+      "alert": "ContainerOutsideSlurm",
+      "anchor": "policy/rules/#containers-login",
+      "check": "usage",
+      "forbids": false,
+      "id": "container-login-node",
+      "repeat_hours": 24.0,
+      "title": "로그인 노드 컨테이너",
+      "values": {
+        "container_storage_gc_unused_days": 14
+      }
+    },
+    {
+      "action": "notice",
+      "active": true,
+      "after_seconds": 300,
+      "alert": "EgressTunnelRunning",
       "anchor": "policy/rules/#tunnel",
       "check": "usage",
+      "forbids": false,
       "id": "tunnel",
+      "repeat_hours": 1.0,
       "title": "터널 프로그램",
       "values": {}
     },
     {
       "action": "notice",
       "active": true,
+      "after_seconds": 1800,
+      "alert": "EgressListenerExposed",
       "anchor": "policy/rules/#exposed-port",
       "check": "usage",
+      "forbids": false,
       "id": "exposed-port",
+      "repeat_hours": 1.0,
       "title": "외부 공개 포트",
       "values": {
         "slurm_enable_ingress_policy": true
@@ -1013,9 +1059,13 @@
     {
       "action": "notice",
       "active": true,
+      "after_seconds": 900,
+      "alert": "GpuProcessOutsideJob",
       "anchor": "policy/rules/#gpu-outside-job",
       "check": "usage",
+      "forbids": true,
       "id": "gpu-outside-job",
+      "repeat_hours": 1.0,
       "title": "Slurm 잡 밖 GPU 프로세스",
       "values": {
         "slurm_enable_monitoring": true
@@ -1024,9 +1074,13 @@
     {
       "action": "notice, refuse",
       "active": true,
+      "after_seconds": 0,
+      "alert": "EgressSshUserRejected",
       "anchor": "policy/rules/#outbound-ssh",
       "check": "usage",
+      "forbids": false,
       "id": "outbound-ssh",
+      "repeat_hours": 1.0,
       "title": "외부 SSH 접속 빈도",
       "values": {
         "egress_policy_ssh_burst": 30,
@@ -1038,6 +1092,7 @@
       "active": true,
       "anchor": "policy/rules/#submit",
       "check": "usage submit",
+      "forbids": false,
       "id": "queued-jobs",
       "title": "제출 잡 한도",
       "values": {}
@@ -1047,6 +1102,7 @@
       "active": true,
       "anchor": "policy/rules/#leave",
       "check": "usage submit",
+      "forbids": false,
       "id": "membership-end",
       "title": "소속 기간 종료",
       "values": {
@@ -1598,14 +1654,24 @@
     },
     {
       "not": [
-        "I/O 과다"
+        "공유 스토리지 부하"
       ],
       "scope": [],
       "title_not": [
         "^공유 스토리지 I/O$"
       ],
-      "use": "공유 스토리지 부하",
-      "why": "The rule is about the load one person's I/O puts on everyone's storage."
+      "use": "공유 스토리지 I/O 과다 점유",
+      "why": "The I/O rule, named by what it counts the time of (owner 2026-12-05; before, 공유 스토리지 부하, which did not say that only a person far over their part is meant)."
+    },
+    {
+      "not": [
+        "I/O 과다(?! 점유)",
+        "I/O 과도"
+      ],
+      "scope": [],
+      "title_not": [],
+      "use": "I/O 과다 점유",
+      "why": "The state the I/O rule counts: a person's I/O 점유율 at the rule's share or more while a node's reads or writes there are slow. One name (owner 2026-12-05: a second name, \"점유 상태\", read as another thing; a bare \"I/O 과다\" names no measure)."
     },
     {
       "not": [
@@ -1636,6 +1702,15 @@
       ],
       "use": "Slurm 밖 컨테이너",
       "why": "A container someone started on a node outside a Slurm job (owner 2026-12-04, the rule its owner is told of); Slurm 밖 is the rule's own word, as its alert's."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "로그인 노드 밖 컨테이너"
+      ],
+      "use": "로그인 노드 컨테이너",
+      "why": "A container someone left running on a login node (owner 2026-12-05); its owner is only told, where on a computing node it is forbidden as Slurm 밖 컨테이너."
     },
     {
       "not": [],
@@ -2089,6 +2164,9 @@
       }
     ]
   },
+  "times": {
+    "limits_from": "2026-12-09T10:00"
+  },
   "titles": {
     "endings": "(?:다|요|까|죠)$",
     "exempt": [
@@ -2097,5 +2175,11 @@
         "why": "Its headings are the readers' own questions (FAQ), asked as they would ask them (owner, 2026-11-27)."
       }
     ]
+  },
+  "windows": {
+    "home_downtime": {
+      "end": "2026-12-09T10:00",
+      "start": "2026-12-09T02:00"
+    }
   }
 }

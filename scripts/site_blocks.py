@@ -31,6 +31,9 @@ Generators:
                   queued jobs, the submit holds), each a section with what to do
   date:NAME       one announced date (the site's schedule); in notices only (docs/news/)
   day:NAME        the same with its weekday, as the notices write it: 2026-11-25(수)
+  time:NAME       a day and an hour of the schedule (site.json times): 2026-12-09(수) 10:00
+  window:NAME     a window of the schedule (site.json windows): 2026-12-09(수) 02:00부터
+                  03:00까지; window:NAME:start, :end one edge of it: 2026-12-09(수) 02:00
   quota:MOUNT:F   a limit of the filesystem at MOUNT: block_hard, block_warn (TB),
                   inode_hard, inode_warn (a count); quota:ratio, files per TB
   term:ID         the glossary's one word for the entry ID (site.json terms, deepops'
@@ -43,14 +46,20 @@ Generators:
                   added up, the DM and the cancel), container-outside-slurm, tunnel,
                   exposed-port (that the person is told); a rule the cluster does not
                   run says so, or nothing
-  rule:io-heavy:share, :slow, :spared, :window, :notice, :cancel, :lead
-                  one figure of the I/O rule as a notice lists it: 25%, 0.1초, 5%, 3시간,
-                  30분, 1시간, 30분
+  rule:io-heavy:share, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead
+                  one figure of the I/O rule as a notice lists it: 25%, 15분, 0.1초, 5분, 5%,
+                  3시간, 30분, 1시간, 30분
   rule:gpu-idle:told, :cancel, :warn
                   one figure of the rule on jobs leaving their GPUs idle: 2시간, 6시간, 1시간
-  rule:outbound-ssh, rule:gpu-outside-job
-                  the limit on new SSH connections to one outside address; that a GPU
-                  process outside a job is told
+  rule:gpu-idle:criterion
+                  what counts as not using a GPU (the register's threshold)
+  rule:outbound-ssh
+                  the limit on new SSH connections to one outside address
+  rule:gpu-outside-job, rule:container-outside-slurm, rule:container-login-node,
+  rule:tunnel, rule:exposed-port
+                  whether the thing is forbidden (the register's forbids), from when its
+                  person is told and how often again
+  rule:ID:forbids 금지 when the register forbids the thing, as a notice lists it
   rule:ID:title, rule:ID:check
                   the rule's title, and the command that shows a person where they stand
   env:table       the users' environment variables: each with its value in a login and
@@ -77,11 +86,14 @@ Generators:
   quota:section   the per-person disk limits (what happens at one, the warning, a table),
                   or that there are none: it appears when the cluster sets limits
   quota:each:M    "한 사람에 5 TB까지 쓰실 수 있고, " for mount M, or nothing
-  bot:section, bot:unban, bot:leave, bot:data, bot:join, bot:unban_agents
+  bot:section, bot:unban, bot:leave, bot:data, bot:project, bot:join, bot:unban_agents
                   the /cluster command's requests, or whom to ask while the cluster runs
                   no bot (site.json services.bot)
   login:limits    the login nodes' per-person limits as a sentence (CPUs, memory,
                   processes), or that none is set
+  login:private_dirs
+                  that each person has their own /tmp and /var/tmp on a login node, from
+                  the maintenance window that turns them on, or nothing
   login:limits:parts
                   the same limits alone, as a notice lists them: CPU 8개, 메모리 64 GB
   bot:command     the cluster bot's slash command
@@ -301,14 +313,18 @@ def _seconds(seconds):
 
 
 def io_figures(data):
-    """The I/O rule's figures as the pages say them (the register's values): share, slow
-    (the response time over which a node counts as slow, when every measured filesystem
-    has the same) and spared (the share under which a job or a process is never
-    cancelled); with a cancel the window the time is added up over, the time that sends
-    the DM (the cancel's warning step), the cancel's, and the least time between the two
-    (lead); without one, notice is the minutes that tell."""
+    """The I/O rule's figures as the pages say them (the register's values): share, over
+    (how long the share and the slow nodes are looked at), slow (the response time over
+    which a node counts as slow, when every measured filesystem has the same), mean (how
+    long that response time is averaged) and spared (the share under which a job or a
+    process is never cancelled); with a cancel the window the time is added up over, the
+    time that sends the DM (the cancel's warning step), the cancel's, and the least time
+    between the two (lead); without one, notice is the minutes that tell."""
     v = rule(data, "io-heavy")["values"]
     out = {"share": _percent(v["slurm_usage_report_io_share"])}
+    for name, key in (("over", "io_over_minutes"), ("mean", "io_slow_minutes")):
+        if v.get(key):
+            out[name] = _hours(v[key] / 60)
     slow = set((v.get("io_slow_seconds") or {}).values())
     if len(slow) == 1:
         out["slow"] = _seconds(slow.pop())
@@ -323,24 +339,28 @@ def io_figures(data):
     return out
 
 
-# How long the share and the response time are averaged over: the rule's own recording
-# (deepops roles/prometheus rules/io-usage.yml), not in the register yet.
-IO_AVERAGED = "15분"
+# What a login session stands on, which the cancel never ends (deepops cluster_tools
+# login_procs: KEEP and NEVER); the register does not carry the list.
+IO_KEPT = "로그인 셸, `tmux`와 `screen`의 서버와 그 창의 셸, `sshd`, `systemd`"
 
 
 def io_rule(data):
     """The rule on one person's share of a shared filesystem's I/O while its clients are
     slow, in the notice's terms: what 과다 점유 is (the share, the slow response), the
-    time added up, the DM, and with a cancel what is cancelled, in which order, and the
-    three cases it is not (the guards the notice leaves out)."""
+    time added up, the DM, and with a cancel what is cancelled, in which order, and what
+    the notice leaves out: the cases nothing is cancelled, the processes never ended, and
+    that a process's share is an estimate."""
     r = rule(data, "io-heavy")
     if not r["active"]:
         return "공유 스토리지의 I/O를 사용자별로 따로 알리거나 제한하지는 않습니다.\n"
     f = io_figures(data)
     mounts = ", ".join(f"`{m}`" for m in r["values"].get("io_mounts") or data.get("storage", {})) or "공유 스토리지"
+    over = f"최근 {f['over']} 평균 " if "over" in f else ""
+    within = f"같은 {f['over']} 안에 " if "over" in f else ""
+    mean = f"({f['mean']} 평균)" if "mean" in f else ""
     slow = f"**{f['slow']}**를 넘는" if "slow" in f else "느린"
     head = (f"**I/O 점유율**은 한 사람의 모든 잡과 로그인 노드 프로세스가 {mounts} 디스크를 쓴 시간을 모든 사용자가 쓴 시간으로 나눈 값입니다. "
-            f"최근 {IO_AVERAGED} 평균 I/O 점유율이 **{f['share']} 이상**이고, 같은 {IO_AVERAGED} 안에 {mounts} 응답 시간이 {slow} "
+            f"{over}I/O 점유율이 **{f['share']} 이상**이고, {within}{mounts} 읽기나 쓰기 응답 시간{mean}이 {slow} "
             "컴퓨팅 노드가 1대 이상이면 **과다 점유**입니다.")
     if "cancel" not in f:
         return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다. 잡을 자동으로 취소하지는 않습니다.\n"
@@ -351,7 +371,9 @@ def io_rule(data):
             "자동 취소하지 않는 경우:\n\n"
             "- 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.\n"
             f"- DM이 전달되고 **{f['lead']}**이 지나기 전에는 취소하지 않습니다.\n"
-            f"{spared}")
+            f"{spared}"
+            f"- 로그인 세션이 서 있는 프로세스({IO_KEPT})는 종료하지 않습니다.\n\n"
+            "로그인 노드 프로세스 하나하나의 I/O 점유율은 그 프로세스가 읽고 쓴 바이트로 나눈 추정값입니다.\n")
 
 
 SSH_UNITS = {"second": "1초", "minute": "1분", "hour": "1시간"}
@@ -370,29 +392,48 @@ def outbound_ssh_rule(data):
             f"(짧은 순간에는 {v['egress_policy_ssh_burst']}번까지) 넘는 접속은 거부됩니다.{told}\n")
 
 
-def told_rule(rule_id, sentence):
-    """A rule that only tells the person (the register's person alerts): SENTENCE while
-    the cluster runs it, else nothing. No such rule stops anything by itself."""
-    return lambda data: sentence + " 자동으로 종료하지는 않습니다.\n" if rule(data, rule_id)["active"] else "\n"
+def idle_criterion(data):
+    """What counts as not using a GPU, as the register's threshold gives it."""
+    r = rule(data, "gpu-idle")
+    if not r["active"]:
+        return "\n"
+    level = r["values"].get("slurm_usage_report_idle_util_threshold", 0)
+    return f"GPU가 쉬었다는 것은 그 GPU의 사용률이 **{level:g}%{'' if level == 0 else ' 이하'}**였다는 뜻입니다.\n"
+
+
+def told_rule(rule_id, what, who):
+    """A rule that tells the person (the register's person alerts), each part the
+    register's: whether WHAT is forbidden (forbids), from when WHO is told (after_seconds,
+    said with the span, or at once), how often again while it lasts (repeat_hours), and
+    that nothing is stopped by itself. Nothing while the cluster does not run the rule."""
+
+    def sentence(data):
+        r = rule(data, rule_id)
+        if not r["active"]:
+            return "\n"
+        law = f"{what} **금지**입니다." if r.get("forbids") else f"{what} 금지가 아니며, 사실만 알려 드립니다."
+        span = r.get("after_seconds") or 0
+        when = f"{_hours(span / 3600)} 넘게 이어지면" if span else "발견되면"
+        again = r.get("repeat_hours")
+        again = f" 계속되는 동안 {'하루' if again == 24 else _hours(again)}마다 다시 알려 드립니다." if again else ""
+        return f"{law} {when} {who} DM으로 알려 드립니다.{again} 자동으로 종료하지는 않습니다.\n"
+
+    return sentence
 
 
 # The rules a page states as a sentence, each from the register's own values. A rule
 # without one here is stated by another block (disk: quota:section, login-limits:
-# login:limits, membership-end: policy:leave_grace_days and bot:leave). Whether a thing
-# is forbidden is the page's own sentence (the owner's decision, 2026-12-05); a block
-# says what the cluster does about it.
-ADMINS_TOO = "관리자에게도 알립니다."
+# login:limits, membership-end: policy:leave_grace_days and bot:leave).
 RULE_SENTENCES = {
     "gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule, "queued-jobs": queued_rule,
     "io-heavy": io_rule, "outbound-ssh": outbound_ssh_rule,
-    "gpu-outside-job": told_rule(
-        "gpu-outside-job", f"Slurm 잡 밖에서 GPU를 쓰는 프로세스가 있으면 그 프로세스를 실행한 사용자에게 DM으로 알려 드리고, {ADMINS_TOO}"),
+    "gpu-outside-job": told_rule("gpu-outside-job", "Slurm 잡 밖에서 GPU를 쓰는 프로세스는", "그 프로세스를 실행한 사용자에게"),
     "container-outside-slurm": told_rule(
-        "container-outside-slurm", "Slurm 잡 밖에서 실행 중인 컨테이너가 있으면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. "
-        f"하루 넘게 그대로이면 {ADMINS_TOO}"),
-    "tunnel": told_rule("tunnel", f"터널 프로그램이 실행 중이면 그 프로그램을 실행한 사용자에게 DM으로 알려 드리고, {ADMINS_TOO}"),
-    "exposed-port": told_rule(
-        "exposed-port", f"내 프로그램이 다른 컴퓨터에서 접속할 수 있는 주소로 포트를 열어 두면 DM으로 알려 드리고, {ADMINS_TOO}"),
+        "container-outside-slurm", "컴퓨팅 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
+    "container-login-node": told_rule(
+        "container-login-node", "로그인 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
+    "tunnel": told_rule("tunnel", "터널 프로그램은", "그 프로그램을 실행한 사용자에게"),
+    "exposed-port": told_rule("exposed-port", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는", "그 프로그램을 실행한 사용자에게"),
 }  # fmt: skip
 
 
@@ -403,6 +444,10 @@ def rule_block(data, arg):
         return entry["title"] + "\n"
     if what == "check":
         return f"`{entry['check']}`\n"
+    if what == "forbids":  # as a notice lists a thing: 금지, or nothing to list
+        return "금지\n" if entry.get("forbids") else "\n"
+    if arg == "gpu-idle:criterion":
+        return idle_criterion(data)
     figures = {"io-heavy": io_figures, "gpu-idle": idle_figures}.get(rule_id)
     if figures and what in figures(data):
         return figures(data)[what] + "\n"
@@ -417,6 +462,19 @@ WEEKDAYS = "월화수목금토일"
 def day(iso):
     """A date with its Korean weekday: 2026-11-25 -> 2026-11-25(수)."""
     return f"{iso}({WEEKDAYS[date.fromisoformat(iso).weekday()]})"
+
+
+def moment(iso):
+    """A day and an hour as the notices write it: 2026-12-09T10:00 -> 2026-12-09(수) 10:00."""
+    d, _, hour = iso.partition("T")
+    return f"{day(d)} {hour}"
+
+
+def window(span):
+    """A window as the notices write it: 2026-12-09(수) 02:00부터 03:00까지, the end with
+    its day when it is another."""
+    (d1, _, h1), (d2, _, h2) = span["start"].partition("T"), span["end"].partition("T")
+    return f"{day(d1)} {h1}부터 {h2 if d1 == d2 else moment(span['end'])}까지"
 
 
 def count(n):
@@ -533,6 +591,26 @@ def login_limits(data):
     return f"로그인 노드에는 한 사람당 {', '.join(parts)}까지 쓰실 수 있도록 제한이 걸려 있습니다.\n"
 
 
+# The schedule's window whose work gives each login its own temporary folders
+# (deepops roles/maintenance_window, the site's maintenance_window_works): until its
+# start the sentence says from when.
+PRIVATE_DIRS_WINDOW = "home_downtime"
+
+
+def login_private_dirs(data):
+    """That each person has their own temporary folders on a login node (site.json login
+    private_dirs), from the window that turns them on while the schedule holds it; nothing
+    where the cluster keeps them shared."""
+    dirs = (data.get("login") or {}).get("private_dirs")
+    if not dirs:
+        return "\n"
+    span = data.get("windows", {}).get(PRIVATE_DIRS_WINDOW)
+    start = f"**{moment(span['start'])}부터** " if span else ""
+    names = ", ".join(f"`{d}`" for d in dirs)
+    return (f"{start}로그인 노드의 {names}는 사용자마다 따로 있습니다. 다른 사용자의 파일은 보이지 않고, "
+            "내 파일도 다른 사용자에게 보이지 않습니다.\n")
+
+
 def table(header, rows):
     return "\n".join([f"| {header[0]} | {header[1]} |", "|---|---|", *(f"| {a} | {b} |" for a, b in rows)]) + "\n"
 
@@ -558,8 +636,9 @@ def report_when(data, name):
 
 
 def _tb(tib):
-    """A size the site gives in TiB, as the pages say it: 10 TB, and under one, 20 GB."""
-    return f"{tib:g} TB" if tib >= 1 else f"{round(tib * 1024, -1):g} GB"
+    """A size the site gives in TiB, in the binary units the limits are set and `usage disk`
+    counts in: 10 TiB, and under one, 20 GiB."""
+    return f"{tib:g} TiB" if tib >= 1 else f"{round(tib * 1024, -1):g} GiB"
 
 
 # How a counted filesystem is named where its path alone does not say whose it is.
@@ -576,25 +655,34 @@ def _per_tb(data):
     return count(round(q["inode_hard"] / q["block_hard_tib"]))
 
 
+def since(data, name):
+    """When the schedule's NAME starts, as a page's sentence leads with it: its hour when
+    the schedule gives one (2026-12-09(수) 10:00), else its day; "" when it has none."""
+    if name in data.get("times", {}):
+        return moment(data["times"][name])
+    return day(data["dates"][name]) if name in data.get("dates", {}) else ""
+
+
 def quota_section(data):
     """The per-person disk limits as the cluster sets them (site.json quota): what happens
-    at a limit, from the day the schedule gives (dates.limits_from: people are told of the
-    limits before they hold), the warning, a table, the files per TB; or that there are
-    none."""
+    at a limit and what lifts it, from when the schedule gives (limits_from: people are
+    told of the limits before they hold), the warning, a table, the files per TiB; or that
+    there are none."""
     q, p = data["quota"], data["policy"]
-    since = data.get("dates", {}).get("limits_from")
-    since = f"**{day(since)}부터** " if since else ""
     if not q:
         return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack 디스크 리포트"
                 f"({report_when(data, 'disk')})로 알려 드립니다.\n")
-    held = " 새 잡 제출도 보류되니" if p.get("submit_holds_disk") else "니"
+    start = since(data, "limits_from")
+    start = f"**{start}부터** " if start else ""
+    at = "더 쓸 수 없고, 새 잡 제출도 보류됩니다" if p.get("submit_holds_disk") else "더 쓸 수 없습니다"
     rows = [(_place(m), f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
     return (
-        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. {since}한도에 도달하면 그 공간에 더 쓸 수 없고{held}, "
-        f"그 전에 정리해 주시면 감사하겠습니다. 한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
+        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. {start}한도에 도달하면 그 공간에 {at}. "
+        "사용량이 한도 아래로 내려가면 바로 풀립니다. "
+        f"한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
         + "| 공간 | 용량 한도 | 파일 수 한도 |\n|---|---|---|\n"
         + "".join(f"| {a} | {b} |\n" for a, b in rows)
-        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TB당 {_per_tb(data)}개). "
+        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TiB당 {_per_tb(data)}개). "
         "작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.\n"
     )
 
@@ -637,6 +725,9 @@ def bot(data, name):
     if name == "data":
         return (f"필요한 데이터를 받아 두는 신청은 {cmd('data')}로 하실 수 있습니다.\n" if on
                 else "필요한 데이터는 관리자에게 요청해 주세요.\n")  # fmt: skip
+    if name == "project":
+        return (f"몇 사람이 함께 쓰는 데이터와 결과는 공동작업 폴더에 두세요. {cmd('project')}로 신청하실 수 있습니다.\n" if on
+                else "몇 사람이 함께 쓰는 데이터와 결과를 둘 공동작업 폴더는 관리자에게 요청해 주세요.\n")  # fmt: skip
     raise SystemExit(f"unknown generated block: bot:{name}")
 
 
@@ -735,6 +826,13 @@ def body(data, name):
         return f"{data['dates'][arg]}\n"
     if kind == "day":
         return f"{day(data['dates'][arg])}\n"
+    if kind == "time":
+        return f"{moment(data['times'][arg])}\n"
+    if kind == "window":
+        name, _, edge = arg.partition(":")
+        if edge and edge not in ("start", "end"):
+            raise SystemExit(f"unknown generated block: {name}")
+        return f"{moment(data['windows'][name][edge]) if edge else window(data['windows'][name])}\n"
     if kind == "slurm":
         return f"{data['slurm'][arg]}\n"
     if name == "threads:section":
@@ -761,9 +859,11 @@ def body(data, name):
         return rule_block(data, arg)
     if name == "login:limits":
         return login_limits(data)
+    if name == "login:private_dirs":
+        return login_private_dirs(data)
     if name == "login:limits:parts":  # the limits alone, as a notice's noun phrase lists them
         return ", ".join(login_parts(data)) + "\n"
-    if kind == "bot" and arg in ("section", "unban", "leave", "data", "join", "unban_agents"):
+    if kind == "bot" and arg in ("section", "unban", "leave", "data", "project", "join", "unban_agents"):
         return bot(data, arg)
     if name == "bot:command":
         return f"{data['bot']['command']}\n"
@@ -838,7 +938,7 @@ def fill(text, data, page=""):
 # so is a date typed by hand. A rule's own block may say the day the schedule gives for it
 # (quota:section: the limits people are told of before they hold, owner 2026-12-05): that
 # day is the cluster's, written by no one, and goes when the schedule drops it.
-DATE_BLOCK = re.compile(r"<!-- BEGIN GENERATED: (?:date|day):\S+ -->")
+DATE_BLOCK = re.compile(r"<!-- BEGIN GENERATED: (?:date|day|time|window):\S+ -->")
 DATE_TYPED = re.compile(r"(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)|\d{1,2}월 ?\d{1,2}일")
 NEWS = "docs/news/"
 

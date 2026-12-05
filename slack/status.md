@@ -11,6 +11,8 @@ bookmark: :bar_chart: | 모니터링 안내 | guide/monitoring.md
 
 [[reports]]
 
+[[events]]
+
 ## [[term:idle_job]]
 
 [[rule:gpu-idle]]

@@ -21,7 +21,7 @@ READER = {
     "JOBID", "JOBID1", "JOBID2", "GPU 타입", "팀 QoS", "아이디", "개수", "장수", "초", "값", "경로", "이름",
     "모듈 이름", "버전", "이미지", "태그", "모델", ".sqsh 경로", "명령", "노드 이름", "시작 날짜", "주소",
     "레지스트리", "레지스트리 주소", "사용자명", "토큰", "Docker Hub 사용자명", "Docker Hub 액세스 토큰",
-    "NGC API 키",
+    "NGC API 키", "폴더",
 }  # fmt: skip
 PRIVATE = {"로그인 주소", "SSH 포트"}
 STANDIN = re.compile(r"<([^<>\n]{1,40})>")
@@ -85,7 +85,7 @@ class SiteState(unittest.TestCase):
     def test_every_announced_date_is_read_by_a_page(self):
         """config schedule.yml holds the dates the pages announce, and only those (nothing
         else reads it): a date no notice uses is left over; drop it from the schedule."""
-        used = {m for p in pages() for m in re.findall(r"GENERATED: (?:date|day):(\S+) -->", p.read_text())}
+        used = {m for p in pages() for m in re.findall(r"GENERATED: (?:date|day|time|window):([^: ]+)\S* -->", p.read_text())}
         self.assertEqual(sorted(set(DATA["dates"]) - used), [], "drop these from config schedule.yml")
 
     def test_the_shared_paths_written_out_are_the_clusters(self):

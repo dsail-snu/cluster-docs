@@ -24,6 +24,10 @@ Placeholders, filled from data/site.json so no fact is typed twice:
   [[reports]]         the status channel's reports as a table: when, what
   [[reports:inline]]  the same on one line
   [[reports:names]]   the reports' names, in a sentence
+  [[events]]          what the cluster says at a moment people were told of (site.json
+                      events), as this channel's guide puts it: in the channel a
+                      maintenance's start and end are said in, that they are; in the
+                      announcement channel, where they are; elsewhere nothing
   [[term:idle_job]]   the one name for a job whose allocated GPUs all sat idle (the glossary's)
   [[#ROLE]]           that channel: left for the bot, which writes a mention in the
                       canvas and the channel's name in a purpose or topic
@@ -104,8 +108,20 @@ def _table(header, rows):
     return site_blocks.table(header, rows).rstrip("\n")
 
 
-def fill(text, data):
-    """TEXT with every placeholder but [[#ROLE]] filled from DATA; an unknown one raises."""
+def events(data, role):
+    """The line of the guide of the channel ROLE on a maintenance's start and end
+    (site.json events.maintenance, the role of the channel they are said in)."""
+    said = (data.get("events") or {}).get("maintenance")
+    if said and said == role:
+        return "점검이 시작될 때와 끝날 때, 예정보다 길어질 때도 이 채널에서 알려 드립니다."
+    if said and role == "announce":
+        return f"점검이 시작될 때와 끝날 때는 [[#{said}]]에서 알려 드립니다."
+    return ""
+
+
+def fill(text, data, role=""):
+    """TEXT with every placeholder but [[#ROLE]] filled from DATA, as the guide of the
+    channel ROLE; an unknown one raises."""
     chat, bot = data["chat"], data["bot"]
 
     def one(m):
@@ -114,6 +130,8 @@ def fill(text, data):
             if name[1:] not in ROLES:
                 raise ValueError(f"[[{name}]]: no such channel role")
             return m.group(0)
+        if name == "events":
+            return events(data, role)
         if name == "admins":
             return chat["admin_group"] or "관리자"
         if name == "/cluster":
@@ -152,12 +170,12 @@ def _link(target, root, base):
 def channel(guide, data, root=ROOT):
     base = site_url(root)
     names = data["chat"]["channels"]
-    shown = {f: fill(guide[f], data) for f in ("purpose", "topic")}
+    shown = {f: fill(guide[f], data, guide["role"]) for f in ("purpose", "topic")}
     for field, value in shown.items():  # as Slack will hold it: each [[#ROLE]] a name
         as_set = re.sub(r"\[\[#([a-z]+)\]\]", lambda m: names[m.group(1)], value)
         if len(as_set) > LIMIT:
             raise ValueError(f"{guide['role']}: the {field} is {len(as_set)} characters; Slack keeps {LIMIT}")
-    markdown = LINK.sub(lambda m: f"[{m.group(1)}]({_link(m.group(2), root, base)})", fill(guide["markdown"], data))
+    markdown = LINK.sub(lambda m: f"[{m.group(1)}]({_link(m.group(2), root, base)})", fill(guide["markdown"], data, guide["role"]))
     return {
         **shown,
         "canvas": {"title": guide["title"], "markdown": markdown},

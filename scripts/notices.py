@@ -130,7 +130,8 @@ def parse(path, text, dates=None):
     summary = site_blocks.plain(body[title.end():body.index("<!-- more -->")]).strip()
     if not summary:
         raise ValueError("a summary is required before '<!-- more -->'")
-    if len(title.group(1).strip()) > TITLE_MAX:
+    shown = site_blocks.plain(title.group(1)).strip()  # a title may hold a generated value too
+    if len(shown) > TITLE_MAX:
         raise ValueError(f"the title is longer than {TITLE_MAX} characters")
     for line in summary.splitlines():
         if line.strip() and not line.startswith("  ") and not LEAD_ITEM.match(line):
@@ -143,7 +144,7 @@ def parse(path, text, dates=None):
     if Path(path).name != expected:
         raise ValueError(f"file name must be {expected}")
     until = pin_until(day, categories, meta.get("pin_until", ""), dates or {})
-    return Notice(path, day, slug, categories, title.group(1).strip(), summary, until)
+    return Notice(path, day, slug, categories, shown, summary, until)
 
 
 def git(*args):

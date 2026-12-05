@@ -15,8 +15,13 @@
 잡마다 노드 로컬 `/tmp`도 따로 있습니다. 잡이 끝나면 지워지므로, 풀어 놓은 실행 환경이나 압축을 푼 데이터셋처럼
 한 잡 동안만 쓰는 파일을 둡니다.
 
+<!-- BEGIN GENERATED: login:private_dirs -->
+**2026-12-09(수) 02:00부터** 로그인 노드의 `/tmp`, `/var/tmp`는 사용자마다 따로 있습니다. 다른 사용자의 파일은 보이지 않고, 내 파일도 다른 사용자에게 보이지 않습니다.
+<!-- END GENERATED: login:private_dirs -->
+
 여러 사람이 함께 쓰는 데이터셋, 모델, 컨테이너 이미지는 <!-- BEGIN GENERATED: paths:shared_data -->`/home/shared/datasets`, `/home/shared/models`, `/home/shared/containers`<!-- END GENERATED: paths:shared_data -->에 있습니다(읽기 전용).
 <!-- BEGIN GENERATED: bot:data -->필요한 데이터를 받아 두는 신청은 `/cluster data`로 하실 수 있습니다.<!-- END GENERATED: bot:data -->
+<!-- BEGIN GENERATED: bot:project -->몇 사람이 함께 쓰는 데이터와 결과는 공동작업 폴더에 두세요. `/cluster project`로 신청하실 수 있습니다.<!-- END GENERATED: bot:project -->
 
 ```bash
 df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
@@ -60,7 +65,7 @@ df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
 - 컨테이너 캐시는 노드 로컬이라 잡이 끝나면 사라질 수 있습니다. 보관하려면 `.sqsh` 파일을
   공유 공간으로 옮기세요. -> [컨테이너](containers.md)
 
-## 공유 스토리지 부하 줄이기 { #공유-스토리지를-느리게-만들지-않는-법 }
+## 공유 스토리지 I/O 줄이기 { #공유-스토리지를-느리게-만들지-않는-법 }
 
 --8<-- "io-rules.md"
 
@@ -108,15 +113,15 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 ## 용량 한도와 정리
 
 <!-- BEGIN GENERATED: quota:section -->
-사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. **2026-12-09(수)부터** 한도에 도달하면 그 공간에 더 쓸 수 없고 새 잡 제출도 보류되니, 그 전에 정리해 주시면 감사하겠습니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
+사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. **2026-12-09(수) 10:00부터** 한도에 도달하면 그 공간에 더 쓸 수 없고, 새 잡 제출도 보류됩니다. 사용량이 한도 아래로 내려가면 바로 풀립니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
 
 | 공간 | 용량 한도 | 파일 수 한도 |
 |---|---|---|
-| 로그인 노드의 `/` | 20 GB | 58,593개 |
-| `/home` | 10 TB | 3,000만개 |
-| `/scratch` | 5 TB | 1,500만개 |
+| 로그인 노드의 `/` | 20 GiB | 58,593개 |
+| `/home` | 10 TiB | 3,000만개 |
+| `/scratch` | 5 TiB | 1,500만개 |
 
-- 파일 수 한도는 용량에 비례합니다(1 TB당 300만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
+- 파일 수 한도는 용량에 비례합니다(1 TiB당 300만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
 - 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:disk:what -->.

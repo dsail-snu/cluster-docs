@@ -53,7 +53,7 @@
 GPU를 쓰는 프로세스는 Slurm 잡 안에서만 실행하세요.
 
 <!-- BEGIN GENERATED: rule:gpu-outside-job -->
-Slurm 잡 밖에서 GPU를 쓰는 프로세스는 **금지**입니다. 15분 넘게 이어지면 그 프로세스를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
+Slurm 잡 밖에서 GPU를 쓰는 프로세스는 **금지**입니다. 15분 넘게 이어지면 그 프로세스를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 관리자에게는 Slurm 잡 없이 사용 중인 GPU에 대해 15분 넘게 이어지면 알립니다. GPU 메모리만 잡고 있는 프로세스는 본인에게만 알립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:gpu-outside-job -->
 
 ### 실행 중인 잡의 노드에 들어가야 할 때
@@ -89,7 +89,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 클러스터에서 밖의 서버로 SSH 접속을 짧은 시간에 여러 번 새로 열지 마세요. 여러 명령은 한 접속에서 실행하고, 같은 서버에 자주 접속해야 하면 연결을 다시 쓰세요(`ControlMaster`).
 
 <!-- BEGIN GENERATED: rule:outbound-ssh -->
-한 사람이 클러스터에서 밖의 같은 주소로 여는 새 SSH 접속이 **1분에 20번**을 넘으면(짧은 순간에는 30번까지) 넘는 접속은 거부됩니다. 그 사용자에게 DM으로 알려 드립니다.
+한 사람이 클러스터에서 밖의 같은 주소로 여는 새 SSH 접속이 **1분에 20번**을 넘으면(짧은 순간에는 30번까지) 넘는 접속은 거부됩니다. 그 사용자에게 DM으로 알려 드립니다. 관리자에게는 외부 SSH 새 접속을 거부한 노드에 대해 바로 알립니다.
 <!-- END GENERATED: rule:outbound-ssh -->
 
 ### 터널 프로그램 { #tunnel }
@@ -97,7 +97,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 내 PC에서 클러스터의 서비스에 접속할 때는 클러스터 밖의 서비스로 통로를 여는 터널 프로그램 대신 SSH 포트 포워딩을 쓰세요. -> [잡 레시피](../guide/job-recipes.md)
 
 <!-- BEGIN GENERATED: rule:tunnel -->
-터널 프로그램은 금지가 아니며, 사실만 알려 드립니다. 5분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
+터널 프로그램은 금지가 아니며, 사실만 알려 드립니다. 5분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 관리자에게도 함께 알립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:tunnel -->
 
 ### 외부 공개 포트 { #exposed-port }
@@ -105,7 +105,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 노트북이나 추론 서버는 다른 컴퓨터에서 접속할 수 있는 주소가 아니라 `127.0.0.1`에서만 열고, 내 PC에서는 SSH 포트 포워딩으로 접속하세요.
 
 <!-- BEGIN GENERATED: rule:exposed-port -->
-다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는 금지가 아니며, 사실만 알려 드립니다. 30분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
+다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는 금지가 아니며, 사실만 알려 드립니다. 30분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 관리자에게도 함께 알립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:exposed-port -->
 
 ## 로그인 노드 한도 { #login }
@@ -156,7 +156,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 - 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.
 - DM이 전달되고 **30분**이 지나기 전에는 취소하지 않습니다.
 - I/O 점유율이 **5%** 미만인 잡과 프로세스는 취소하지 않습니다.
-- 로그인 세션이 서 있는 프로세스는 종료하지 않습니다: 터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`, `sshd-session`, `systemd`, `(sd-pam)`, `login`, `tmux: server`, `screen`, `mosh-server`.
+- 로그인 세션이 서 있는 프로세스는 종료하지 않습니다: 터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)와 `(sd-pam)`, `login`, `mosh-server`, `screen`, `sshd`, `sshd-session`, `systemd`, `tmux: server`.
 
 로그인 노드 프로세스 하나하나의 I/O 점유율은 그 프로세스가 읽고 쓴 바이트로 나눈 추정값입니다.
 <!-- END GENERATED: rule:io-heavy -->
@@ -173,20 +173,20 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 컨테이너 사용법은 [컨테이너 가이드](../guide/containers.md)를 보세요.
 
-### Slurm 밖 컨테이너 { #containers }
+### <!-- BEGIN GENERATED: rule:container-outside-slurm:title -->컴퓨팅 노드의 Slurm 잡 밖 컨테이너<!-- END GENERATED: rule:container-outside-slurm:title --> { #containers }
 
 컨테이너는 Enroot, Pyxis, Podman으로 Slurm 잡 안에서 실행해 주세요.
 
 <!-- BEGIN GENERATED: rule:container-outside-slurm -->
-컴퓨팅 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는 **금지**입니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
+컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는 **금지**입니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:container-outside-slurm -->
 
-### 로그인 노드 컨테이너 { #containers-login }
+### <!-- BEGIN GENERATED: rule:container-login-node:title -->로그인 노드의 Slurm 잡 밖 컨테이너<!-- END GENERATED: rule:container-login-node:title --> { #containers-login }
 
 로그인 노드에서는 이미지를 만들고 시험하는 데 컨테이너를 쓰실 수 있습니다.
 
 <!-- BEGIN GENERATED: rule:container-login-node -->
-로그인 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는 금지가 아니며, 사실만 알려 드립니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
+로그인 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는 금지가 아니며, 사실만 알려 드립니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:container-login-node -->
 
 ## 대시보드

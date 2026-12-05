@@ -339,17 +339,14 @@ def io_figures(data):
     return out
 
 
-# What a login session stands on, which the cancel never ends (deepops cluster_tools
-# login_procs: NEVER, by the process's name, and a session's leader on a terminal): the
-# register's io_kept_processes once it carries the names; until then this copy of them.
-IO_KEPT = ("sshd", "sshd-session", "systemd", "(sd-pam)", "login", "tmux: server", "screen", "mosh-server")
-
-
 def io_kept(values):
     """The processes the cancel never ends, as the rules page lists them: a session's
-    leader on a terminal (a login shell, a multiplexer's pane), and the programs by name."""
-    names = ", ".join(f"`{n}`" for n in values.get("io_kept_processes") or IO_KEPT)
-    return f"터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)와 {names}"
+    leader on a terminal (a login shell, a multiplexer's pane), and the programs a
+    session stands on, by the names the register gives (io_kept_processes, deepops
+    cluster_tools login_procs)."""
+    kept = "터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)"
+    names = ", ".join(f"`{n}`" for n in values.get("io_kept_processes") or ())
+    return f"{kept}와 {names}" if names else kept
 
 
 def io_rule(data):
@@ -395,7 +392,7 @@ def outbound_ssh_rule(data):
         return "\n"
     v = r["values"]
     count_, _, unit = str(v["egress_policy_ssh_rate"]).partition("/")
-    told = " 그 사용자에게 DM으로 알려 드립니다." if "notice" in r["action"] else ""
+    told = f" 그 사용자에게 DM으로 알려 드립니다.{admins(r)}" if "notice" in r["action"] else ""
     return (f"한 사람이 클러스터에서 밖의 같은 주소로 여는 새 SSH 접속이 **{SSH_UNITS[unit]}에 {count_}번**을 넘으면"
             f"(짧은 순간에는 {v['egress_policy_ssh_burst']}번까지) 넘는 접속은 거부됩니다.{told}\n")
 
@@ -409,16 +406,34 @@ def idle_criterion(data):
     return f"GPU가 쉬었다는 것은 그 GPU의 사용률이 **{level:g}%{'' if level == 0 else ' 이하'}**였다는 뜻입니다.\n"
 
 
+def _topic(text):
+    """TEXT with the topic particle its last syllable takes: 프로세스는, 잡은."""
+    last = text.rstrip("`")[-1:]
+    closed = "\uac00" <= last <= "\ud7a3" and (ord(last) - 0xAC00) % 28
+    return f"{text}{'은' if closed else '는'}"
+
+
 def admins(entry):
-    """When the administrators hear of what a person was told (the register's
-    admins_after_seconds, counted from the person's notice): at once, after that long, or
-    not at all (null); nothing while the register does not say."""
-    if "admins_after_seconds" not in entry:
+    """What the administrators hear of the matter a person is told of, as the register
+    reads the alert rules: the person's own alert passed on (admins_after_seconds: at
+    once, or after it has stood that long), and the administrators' alerts with a
+    condition of their own (admins_alerts: what each is about, after how long, and what
+    it leaves to the person alone); that they hear nothing when the register gives
+    neither; nothing while the register does not say."""
+    if "admins_after_seconds" not in entry and "admins_alerts" not in entry:
         return ""
-    after = entry["admins_after_seconds"]
-    if after is None:
-        return " 관리자에게는 따로 알리지 않습니다."
-    return f" 알려 드린 뒤 {'하루' if after == 86400 else _hours(after / 3600)} 넘게 그대로이면 관리자에게도 알립니다." if after else " 관리자에게도 함께 알립니다."
+    out = []
+    after = entry.get("admins_after_seconds")
+    if after is not None:
+        out.append(f"알려 드린 뒤 {'하루' if after == 86400 else _hours(after / 3600)} 넘게 그대로이면 관리자에게도 알립니다."
+                   if after else "관리자에게도 함께 알립니다.")
+    for alert in entry.get("admins_alerts") or ():
+        span = alert.get("after_seconds") or 0
+        when = f"{_hours(span / 3600)} 넘게 이어지면" if span else "바로"
+        out.append(f"관리자에게는 {alert['about']}에 대해 {when} 알립니다.")
+        if alert.get("person_only"):
+            out.append(f"{_topic(alert['person_only'])} 본인에게만 알립니다.")
+    return " " + " ".join(out or ["관리자에게는 따로 알리지 않습니다."])
 
 
 def told_rule(rule_id, what, who):
@@ -449,9 +464,9 @@ RULE_SENTENCES = {
     "io-heavy": io_rule, "outbound-ssh": outbound_ssh_rule,
     "gpu-outside-job": told_rule("gpu-outside-job", "Slurm 잡 밖에서 GPU를 쓰는 프로세스는", "그 프로세스를 실행한 사용자에게"),
     "container-outside-slurm": told_rule(
-        "container-outside-slurm", "컴퓨팅 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
+        "container-outside-slurm", "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
     "container-login-node": told_rule(
-        "container-login-node", "로그인 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
+        "container-login-node", "로그인 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
     "tunnel": told_rule("tunnel", "터널 프로그램은", "그 프로그램을 실행한 사용자에게"),
     "exposed-port": told_rule("exposed-port", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는", "그 프로그램을 실행한 사용자에게"),
 }  # fmt: skip

@@ -15,7 +15,7 @@ pin_until: 2027-02-04
     - 누적: 최근 <!-- BEGIN GENERATED: rule:io-heavy:window -->3시간<!-- END GENERATED: rule:io-heavy:window --> 안의 과다 점유 시간 합
     - 내 점유율과 누적 시간: <!-- BEGIN GENERATED: command:usage:io -->`usage io`<!-- END GENERATED: command:usage:io -->
   - <!-- BEGIN GENERATED: rule:gpu-outside-job:title -->Slurm 잡 밖 GPU 프로세스<!-- END GENERATED: rule:gpu-outside-job:title -->: <!-- BEGIN GENERATED: rule:gpu-outside-job:forbids -->금지<!-- END GENERATED: rule:gpu-outside-job:forbids -->
-  - 컴퓨팅 노드의 Slurm 잡 밖 컨테이너: <!-- BEGIN GENERATED: rule:container-outside-slurm:forbids -->금지<!-- END GENERATED: rule:container-outside-slurm:forbids -->
+  - <!-- BEGIN GENERATED: rule:container-outside-slurm:title -->컴퓨팅 노드의 Slurm 잡 밖 컨테이너<!-- END GENERATED: rule:container-outside-slurm:title -->: <!-- BEGIN GENERATED: rule:container-outside-slurm:forbids -->금지<!-- END GENERATED: rule:container-outside-slurm:forbids -->
 - **<!-- BEGIN GENERATED: window:maintenance -->2026-12-09(수) 02:00부터 03:00까지<!-- END GENERATED: window:maintenance -->**: 로그인 노드 점검
   - 로그인 노드의 세션: 종료. 시작과 종료는 <!-- BEGIN GENERATED: chat:status -->`#infra-status`<!-- END GENERATED: chat:status --> 채널에 안내
   - `/home/data`의 폴더: 소유자의 홈 `/home/<아이디>/from-data/<폴더>`로 이동. 옛 경로는 없어짐

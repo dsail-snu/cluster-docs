@@ -32,7 +32,7 @@ DATA = {
          "anchor": "policy/rules/#io",
          "values": {"slurm_usage_report_io_share": 0.25, "slurm_usage_report_io_minutes": 15,
                     "slurm_usage_report_io_cancel_after_hours": 1, "slurm_usage_report_io_cancel_warn_hours": 0.5,
-                    "slurm_usage_report_io_cancel_window_hours": 3, "io_mounts": ["/home"], "io_over_minutes": 15, "io_slow_minutes": 5,
+                    "slurm_usage_report_io_cancel_window_hours": 3, "io_mounts": ["/home"], "io_over_minutes": 15, "io_slow_minutes": 5, "io_kept_processes": ["sshd", "tmux: server"],
                     "io_slow_seconds": {"/home": 0.1}, "io_cancel_spared_share": 0.05}},
         *({"id": i, "title": i, "action": "notice", "check": "tool", "active": True, "anchor": f"policy/rules/#{i}", "values": {}}
           for i in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node")),
@@ -111,7 +111,7 @@ class Blocks(unittest.TestCase):
         on = site_blocks.body(DATA, "rule:io-heavy")
         for part in ("`/home` 디스크를 쓴 시간", "최근 15분 평균 I/O 점유율이 **25% 이상**", "같은 15분 안에",
                      "응답 시간(5분 평균)이 **0.1초**를 넘는 컴퓨팅 노드가 1대 이상이면 **과다 점유**",
-                     "로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`", "`tmux: server`", "읽고 쓴 바이트로 나눈 추정값",
+                     "로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`, `tmux: server`.", "읽고 쓴 바이트로 나눈 추정값",
                      "최근 **3시간** 안에서 합산", "누적 **30분**: DM으로 한 번", "누적 **1시간**: 내 잡과 로그인 노드 프로세스를",
                      "그 시점에 과다 점유가 아니면", "DM이 전달되고 **30분**이 지나기 전", "**5%** 미만인 잡과 프로세스"):  # fmt: skip
             self.assertIn(part, on)
@@ -130,8 +130,8 @@ class Blocks(unittest.TestCase):
         self.assertIn("공유 스토리지 디스크를", text, "no measured filesystem named")
         self.assertIn("응답 시간이 느린 컴퓨팅 노드", text, "no figure the register does not give")
         self.assertNotIn("평균", text)
-        named = site_blocks.body(self.ruled("io-heavy", io_kept_processes=["sshd", "zellij"]), "rule:io-heavy")
-        self.assertIn("창의 셸)와 `sshd`, `zellij`.", named, "the register's names once it carries them")
+        unnamed = site_blocks.body(self.ruled("io-heavy", io_kept_processes=[]), "rule:io-heavy")
+        self.assertIn("창의 셸).", unnamed, "no name the register does not give")
         self.assertNotIn("미만인 잡과 프로세스", text)
 
     def test_a_rule_that_tells_says_whether_it_forbids_and_that_nothing_is_stopped(self):
@@ -147,12 +147,23 @@ class Blocks(unittest.TestCase):
         self.assertIn("프로세스는 **금지**입니다. 발견되면 그 프로세스를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다", text)
         self.assertEqual(site_blocks.body(barred, "rule:gpu-outside-job:forbids"), "금지\n")
         self.assertEqual(site_blocks.body(DATA, "rule:tunnel:forbids"), "\n")
-        # When the administrators hear is the register's too, and unsaid while it does not say.
+        # What the administrators hear is the register's too, and unsaid while it does not say.
         self.assertNotIn("관리자", text)
-        heard = lambda after: site_blocks.body(dict(DATA, rules=[dict(r, admins_after_seconds=after) if r["id"] == "tunnel" else r for r in DATA["rules"]]), "rule:tunnel")  # noqa: E731
-        self.assertIn("관리자에게도 함께 알립니다.", heard(0))
-        self.assertIn("알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.", heard(86400))
-        self.assertIn("관리자에게는 따로 알리지 않습니다.", heard(None))
+
+        def heard(**said):
+            data = dict(DATA, rules=[dict(r, **said) if r["id"] == "tunnel" else r for r in DATA["rules"]])
+            return site_blocks.body(data, "rule:tunnel")
+
+        self.assertIn("드립니다. 관리자에게도 함께 알립니다. 자동으로", heard(admins_after_seconds=0, admins_alerts=[]))
+        self.assertIn("알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.", heard(admins_after_seconds=86400, admins_alerts=[]))
+        self.assertIn("관리자에게는 따로 알리지 않습니다.", heard(admins_after_seconds=None, admins_alerts=[]))
+        own = [{"alert": "A", "about": "잡 없이 사용 중인 GPU", "after_seconds": 900, "person_only": "메모리만 잡고 있는 프로세스"},
+               {"alert": "B", "about": "접속을 거부한 노드", "after_seconds": 0, "person_only": None}]
+        said = heard(admins_after_seconds=None, admins_alerts=own)
+        self.assertIn("관리자에게는 잡 없이 사용 중인 GPU에 대해 15분 넘게 이어지면 알립니다. 메모리만 잡고 있는 프로세스는 본인에게만 알립니다. "
+                      "관리자에게는 접속을 거부한 노드에 대해 바로 알립니다. 자동으로", said)
+        self.assertNotIn("따로 알리지", said)
+        self.assertEqual(site_blocks._topic("실행 중인 잡"), "실행 중인 잡은")
         for rule_id in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node"):
             self.assertIn("자동으로 종료하지는 않습니다.", site_blocks.body(DATA, f"rule:{rule_id}"))
             self.assertEqual(site_blocks.body(self.ruled(rule_id, active=False), f"rule:{rule_id}"), "\n")

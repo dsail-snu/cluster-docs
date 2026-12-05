@@ -956,6 +956,16 @@
       "title": "공유 스토리지 I/O 과다 점유",
       "values": {
         "io_cancel_spared_share": 0.05,
+        "io_kept_processes": [
+          "(sd-pam)",
+          "login",
+          "mosh-server",
+          "screen",
+          "sshd",
+          "sshd-session",
+          "systemd",
+          "tmux: server"
+        ],
         "io_mounts": [
           "/home"
         ],
@@ -1001,6 +1011,8 @@
     {
       "action": "notice",
       "active": true,
+      "admins_after_seconds": 86400,
+      "admins_alerts": [],
       "after_seconds": 0,
       "alert": "ContainerOutsideSlurm",
       "anchor": "policy/rules/#containers",
@@ -1008,7 +1020,7 @@
       "forbids": true,
       "id": "container-outside-slurm",
       "repeat_hours": 24.0,
-      "title": "Slurm 밖 컨테이너",
+      "title": "컴퓨팅 노드의 Slurm 잡 밖 컨테이너",
       "values": {
         "container_storage_gc_unused_days": 14
       }
@@ -1016,6 +1028,8 @@
     {
       "action": "notice",
       "active": true,
+      "admins_after_seconds": 86400,
+      "admins_alerts": [],
       "after_seconds": 0,
       "alert": "ContainerOutsideSlurm",
       "anchor": "policy/rules/#containers-login",
@@ -1023,7 +1037,7 @@
       "forbids": false,
       "id": "container-login-node",
       "repeat_hours": 24.0,
-      "title": "로그인 노드 컨테이너",
+      "title": "로그인 노드의 Slurm 잡 밖 컨테이너",
       "values": {
         "container_storage_gc_unused_days": 14
       }
@@ -1031,6 +1045,8 @@
     {
       "action": "notice",
       "active": true,
+      "admins_after_seconds": 0,
+      "admins_alerts": [],
       "after_seconds": 300,
       "alert": "EgressTunnelRunning",
       "anchor": "policy/rules/#tunnel",
@@ -1044,6 +1060,8 @@
     {
       "action": "notice",
       "active": true,
+      "admins_after_seconds": 0,
+      "admins_alerts": [],
       "after_seconds": 1800,
       "alert": "EgressListenerExposed",
       "anchor": "policy/rules/#exposed-port",
@@ -1059,6 +1077,15 @@
     {
       "action": "notice",
       "active": true,
+      "admins_after_seconds": null,
+      "admins_alerts": [
+        {
+          "about": "Slurm 잡 없이 사용 중인 GPU",
+          "after_seconds": 900,
+          "alert": "GpuBusyWithoutJob",
+          "person_only": "GPU 메모리만 잡고 있는 프로세스"
+        }
+      ],
       "after_seconds": 900,
       "alert": "GpuProcessOutsideJob",
       "anchor": "policy/rules/#gpu-outside-job",
@@ -1074,6 +1101,15 @@
     {
       "action": "notice, refuse",
       "active": true,
+      "admins_after_seconds": null,
+      "admins_alerts": [
+        {
+          "about": "외부 SSH 새 접속을 거부한 노드",
+          "after_seconds": 0,
+          "alert": "EgressSshRejected",
+          "person_only": null
+        }
+      ],
       "after_seconds": 0,
       "alert": "EgressSshUserRejected",
       "anchor": "policy/rules/#outbound-ssh",
@@ -1697,20 +1733,23 @@
       "not": [],
       "scope": [],
       "title_not": [
-        "잡 밖 컨테이너",
+        "Slurm 밖 컨테이너",
+        "(?<!Slurm )잡 밖 컨테이너",
+        "(?<!컴퓨팅 노드의 )(?<!로그인 노드의 )Slurm 잡 밖 컨테이너",
         "미관리 컨테이너"
       ],
-      "use": "Slurm 밖 컨테이너",
-      "why": "A container someone started on a node outside a Slurm job (owner 2026-12-04, the rule its owner is told of); Slurm 밖 is the rule's own word, as its alert's."
+      "use": "컴퓨팅 노드의 Slurm 잡 밖 컨테이너",
+      "why": "A container someone started on a computing node outside a Slurm job, which is forbidden (owner 2026-12-05); the title says where, as the notice does, and Slurm 잡 밖 as the rule on a GPU process outside a job does."
     },
     {
       "not": [],
       "scope": [],
       "title_not": [
-        "로그인 노드 밖 컨테이너"
+        "로그인 노드 밖 컨테이너",
+        "로그인 노드(?:의)? 컨테이너"
       ],
-      "use": "로그인 노드 컨테이너",
-      "why": "A container someone left running on a login node (owner 2026-12-05); its owner is only told, where on a computing node it is forbidden as Slurm 밖 컨테이너."
+      "use": "로그인 노드의 Slurm 잡 밖 컨테이너",
+      "why": "A container someone left running on a login node (owner 2026-12-05); its owner is only told, where on a computing node it is forbidden. The two rules are named alike, each by where it holds."
     },
     {
       "not": [],

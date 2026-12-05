@@ -153,7 +153,7 @@ salloc --qos=<팀 QoS> --gres=gpu:<GPU 타입>:1 --time=02:00:00   # 이 터미�
 srun --jobid=<JOBID> --overlap python train.py --epochs 1
 ```
 
-`/home`은 모든 노드가 공유하므로, 로그인 노드에서 고친 코드가 계산 노드에서도 바로 보입니다.
+`/home`은 모든 노드가 공유하므로, 로그인 노드에서 고친 코드가 컴퓨팅 노드에서도 바로 보입니다.
 할당은 아무것도 실행하지 않을 때도 GPU를 계속 점유합니다. **끝나면 바로** `exit`(salloc 터미널) 또는
 `scancel <JOBID>`로 반납하세요.
 
@@ -173,7 +173,7 @@ htop; nvidia-smi; nvtop                         # 상태 확인
 ## 원격 Jupyter 노트북
 
 Jupyter도 **GPU를 점유하는 세션**입니다. `<팀 QoS>`로 실행하고, 다 쓰면
-즉시 종료하세요. 계산 노드에서 노트북을 띄우고 SSH 터널로 접속합니다.
+즉시 종료하세요. 컴퓨팅 노드에서 노트북을 띄우고 SSH 터널로 접속합니다.
 
 ```bash
 #!/bin/bash

@@ -940,6 +940,13 @@
       "id": "io-heavy",
       "title": "공유 스토리지 부하",
       "values": {
+        "io_cancel_spared_share": 0.05,
+        "io_mounts": [
+          "/home"
+        ],
+        "io_slow_seconds": {
+          "/home": 0.1
+        },
         "slurm_usage_report_io_cancel_after_hours": 1,
         "slurm_usage_report_io_cancel_warn_hours": 0.5,
         "slurm_usage_report_io_cancel_window_hours": 3,
@@ -1001,6 +1008,29 @@
       "title": "외부 공개 포트",
       "values": {
         "slurm_enable_ingress_policy": true
+      }
+    },
+    {
+      "action": "notice",
+      "active": true,
+      "anchor": "policy/rules/#gpu-outside-job",
+      "check": "usage",
+      "id": "gpu-outside-job",
+      "title": "Slurm 잡 밖 GPU 프로세스",
+      "values": {
+        "slurm_enable_monitoring": true
+      }
+    },
+    {
+      "action": "notice, refuse",
+      "active": true,
+      "anchor": "policy/rules/#outbound-ssh",
+      "check": "usage",
+      "id": "outbound-ssh",
+      "title": "외부 SSH 접속 빈도",
+      "values": {
+        "egress_policy_ssh_burst": 30,
+        "egress_policy_ssh_rate": "20/minute"
       }
     },
     {
@@ -1218,12 +1248,13 @@
     },
     {
       "not": [
+        "계산 노드",
         "컴퓨트 노드",
         "연산 노드"
       ],
       "scope": [],
       "title_not": [],
-      "use": "계산 노드",
+      "use": "컴퓨팅 노드",
       "why": "The docs' word for the nodes jobs run on, beside 로그인 노드."
     },
     {
@@ -1625,6 +1656,26 @@
       ],
       "use": "외부 공개 포트",
       "why": "A port a person's process listens on that the outside can reach; 공개 says who can reach it, 노출 read as an accident."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "잡 없는 GPU 프로세스",
+        "미할당 GPU 사용"
+      ],
+      "use": "Slurm 잡 밖 GPU 프로세스",
+      "why": "A process holding a GPU in no Slurm job (owner 2026-12-04, the rule its owner is told of); the process is the thing the person stops, as 터널 프로그램."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "외부 SSH 제한",
+        "아웃바운드 SSH"
+      ],
+      "use": "외부 SSH 접속 빈도",
+      "why": "How often a person opens new SSH connections from the cluster to one outside address; 빈도 as the logins' rule (SSH 접속 빈도), 외부 for the direction."
     },
     {
       "not": [

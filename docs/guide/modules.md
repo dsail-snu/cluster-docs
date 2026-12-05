@@ -43,7 +43,7 @@ CUDA는 두 부분으로 나뉩니다.
 
 | 구성 | 어디서 오나 | 확인 |
 |---|---|---|
-| NVIDIA 드라이버 | 시스템에 설치됨 | `nvidia-smi` (계산 노드의 잡 안에서) |
+| NVIDIA 드라이버 | 시스템에 설치됨 | `nvidia-smi` (컴퓨팅 노드의 잡 안에서) |
 | CUDA 툴킷 (`nvcc` 등) | Lmod 모듈 또는 컨테이너 | `module avail cuda` |
 
 ```bash

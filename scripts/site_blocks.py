@@ -453,15 +453,19 @@ def _per_tb(data):
 
 def quota_section(data):
     """The per-person disk limits as the cluster sets them (site.json quota): what happens
-    at a limit, the warning, a table, the files per TB; or that there are none."""
+    at a limit, from the day the schedule gives (dates.limits_from: people are told of the
+    limits before they hold), the warning, a table, the files per TB; or that there are
+    none."""
     q, p = data["quota"], data["policy"]
+    since = data.get("dates", {}).get("limits_from")
+    since = f"**{day(since)}부터** " if since else ""
     if not q:
         return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack 디스크 리포트"
                 f"({report_when(data, 'disk')})로 알려 드립니다.\n")
     held = " 새 잡 제출도 보류되니" if p.get("submit_holds_disk") else "니"
     rows = [(_place(m), f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
     return (
-        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. 한도에 도달하면 그 공간에 더 쓸 수 없고{held}, "
+        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. {since}한도에 도달하면 그 공간에 더 쓸 수 없고{held}, "
         f"그 전에 정리해 주시면 감사하겠습니다. 한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
         + "| 공간 | 용량 한도 | 파일 수 한도 |\n|---|---|---|\n"
         + "".join(f"| {a} | {b} |\n" for a, b in rows)
@@ -703,10 +707,19 @@ def fill(text, data, page=""):
 
 
 # A date says when a change takes effect: that belongs to a notice. A guide, the policy
-# or a reference states the rule as it is, so a date block anywhere else is refused.
-DATED = re.compile(r"<!-- BEGIN GENERATED: (?:date|day):\S+ -->"
-                   r"|(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)|\d{1,2}월 ?\d{1,2}일")  # a block, or a date typed by hand
+# or a reference states the rule as it is, so a date block anywhere else is refused, and
+# so is a date typed by hand. A rule's own block may say the day the schedule gives for it
+# (quota:section: the limits people are told of before they hold, owner 2026-12-05): that
+# day is the cluster's, written by no one, and goes when the schedule drops it.
+DATE_BLOCK = re.compile(r"<!-- BEGIN GENERATED: (?:date|day):\S+ -->")
+DATE_TYPED = re.compile(r"(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)|\d{1,2}월 ?\d{1,2}일")
 NEWS = "docs/news/"
+
+
+def dated(text):
+    """Whether TEXT carries a date a page outside the notices may not: a date block, or
+    a date typed outside every generated block."""
+    return bool(DATE_BLOCK.search(text) or DATE_TYPED.search(INLINE.sub("", BLOCK.sub("", text))))
 
 
 def dated_outside_news(root=ROOT):
@@ -715,17 +728,17 @@ def dated_outside_news(root=ROOT):
     as it is; when it changes is a notice's."""
     pages = [p for d in ("docs", "snippets", "slack") for p in sorted((root / d).rglob("*.md"))]
     return [p.relative_to(root) for p in pages
-            if not p.relative_to(root).as_posix().startswith(NEWS) and DATED.search(p.read_text())]  # fmt: skip
+            if not p.relative_to(root).as_posix().startswith(NEWS) and dated(p.read_text())]  # fmt: skip
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     check = argv == ["--check"]
     data = json.loads(DATA.read_text())
-    dated = dated_outside_news()
-    for page in dated:
+    refused = dated_outside_news()
+    for page in refused:
         print(f"{page}: a date outside {NEWS}: a date belongs in a notice; state the rule as it is", file=sys.stderr)
-    if dated:
+    if refused:
         return 1
     stale = []
     for page in sorted((ROOT / "docs").rglob("*.md")) + sorted((ROOT / "snippets").rglob("*.md")):

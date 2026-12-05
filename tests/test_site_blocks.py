@@ -156,6 +156,9 @@ class Blocks(unittest.TestCase):
         self.assertIn("새 잡 제출도 보류", text)
         self.assertNotIn("보류", site_blocks.quota_section(dict(on, policy=dict(on["policy"], submit_holds_disk=False))))
         self.assertEqual(site_blocks.quota_each(on, "/home"), "한 사람에 10 TB까지 쓰실 수 있고,\n")
+        dated = dict(on, dates={"limits_from": "2026-12-09"})
+        self.assertIn("**2026-12-09(수)부터** 한도에 도달하면", site_blocks.quota_section(dated), "told before they hold")
+        self.assertNotIn("부터", site_blocks.quota_section(dict(on, dates={})), "no day in the schedule: they hold")
         small = {"/": {"block_hard_tib": 0.02, "block_warn_tib": 0.018, "inode_hard": 58593, "inode_warn": 52733}}
         both = site_blocks.quota_section(dict(on, quota={**small, **q}))
         self.assertIn("| 로그인 노드의 `/` | 20 GB | 58,593개 |", both, "a path that does not say whose it is, and a size under 1 TB")
@@ -209,6 +212,13 @@ class Blocks(unittest.TestCase):
                 (root / page).write_text(text)
                 self.assertEqual(site_blocks.dated_outside_news(root), [Path(page)])
                 (root / page).write_text("상한이 있습니다.")
+            # A rule's own block may say the day the schedule gives; the same day typed is refused.
+            held = "<!-- BEGIN GENERATED: quota:section -->\n**2026-12-09(수)부터** 한도\n<!-- END GENERATED: quota:section -->\n"
+            (root / "docs/guide/a.md").write_text(held)
+            self.assertEqual(site_blocks.dated_outside_news(root), [])
+            (root / "docs/guide/a.md").write_text(held + "2026-12-09부터 한도\n")
+            self.assertEqual(site_blocks.dated_outside_news(root), [Path("docs/guide/a.md")])
+            (root / "docs/guide/a.md").write_text("상한이 있습니다.")
         self.assertEqual(site_blocks.dated_outside_news(), [], "this site's pages")
 
     def test_a_report_says_when_it_runs_in_the_channels_words(self):

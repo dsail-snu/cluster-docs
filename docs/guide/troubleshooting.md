@@ -21,9 +21,9 @@ ssh -p <SSH 포트> <아이디>@<로그인 주소>
 
 자세한 방법은 [접속하기](../start/connect.md)를 보세요.
 
-### 계산 노드에 `ssh`했더니 거부돼요
+### 컴퓨팅 노드에 `ssh`했더니 거부돼요
 
-계산 노드는 **내 잡이 실행 중일 때만** 들어갈 수 있습니다. 내 잡이 실행 중인 노드에 들어가려면:
+컴퓨팅 노드는 **내 잡이 실행 중일 때만** 들어갈 수 있습니다. 내 잡이 실행 중인 노드에 들어가려면:
 
 ```bash
 srun --jobid=<JOBID> --overlap --pty bash -i
@@ -32,7 +32,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 ### 로그인 노드가 느리거나 내 프로세스가 죽어요
 
 <!-- BEGIN GENERATED: login:limits -->로그인 노드에는 한 사람당 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있도록 제한이 걸려 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업이 이 한도에 걸린 것이니,
-**연산은 Slurm으로 계산 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
+**연산은 Slurm으로 컴퓨팅 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
 
 ## 잡이 실행되지 않을 때 (Pending) { #잡이-안-돌-때-pending }
 

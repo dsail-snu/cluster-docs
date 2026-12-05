@@ -7,7 +7,7 @@ pin_until: 2027-02-04
 
 # 사용 규정 변경과 <!-- BEGIN GENERATED: date:maintenance -->2026-12-09<!-- END GENERATED: date:maintenance --> 점검 안내
 
-- **<!-- BEGIN GENERATED: day:rules_from -->2026-12-07(월)<!-- END GENERATED: day:rules_from -->부터**
+- **<!-- BEGIN GENERATED: day:rules_from -->2026-12-06(일)<!-- END GENERATED: day:rules_from -->부터**
   - <!-- BEGIN GENERATED: rule:io-heavy:title -->공유 스토리지 I/O 과다 점유<!-- END GENERATED: rule:io-heavy:title -->: 자동 취소
     - 과다 점유: 내 `/home` I/O 점유율 <!-- BEGIN GENERATED: rule:io-heavy:share -->25%<!-- END GENERATED: rule:io-heavy:share --> 이상(최근 <!-- BEGIN GENERATED: rule:io-heavy:over -->15분<!-- END GENERATED: rule:io-heavy:over --> 평균)이고, `/home` 응답 시간이 <!-- BEGIN GENERATED: rule:io-heavy:slow -->0.1초<!-- END GENERATED: rule:io-heavy:slow -->를 넘는 컴퓨팅 노드 1대 이상인 상태
     - 누적 <!-- BEGIN GENERATED: rule:io-heavy:notice -->30분<!-- END GENERATED: rule:io-heavy:notice -->: DM 알림

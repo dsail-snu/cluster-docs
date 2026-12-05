@@ -340,8 +340,16 @@ def io_figures(data):
 
 
 # What a login session stands on, which the cancel never ends (deepops cluster_tools
-# login_procs: KEEP and NEVER); the register does not carry the list.
-IO_KEPT = "로그인 셸, `tmux`와 `screen`의 서버와 그 창의 셸, `sshd`, `systemd`"
+# login_procs: NEVER, by the process's name, and a session's leader on a terminal): the
+# register's io_kept_processes once it carries the names; until then this copy of them.
+IO_KEPT = ("sshd", "sshd-session", "systemd", "(sd-pam)", "login", "tmux: server", "screen", "mosh-server")
+
+
+def io_kept(values):
+    """The processes the cancel never ends, as the rules page lists them: a session's
+    leader on a terminal (a login shell, a multiplexer's pane), and the programs by name."""
+    names = ", ".join(f"`{n}`" for n in values.get("io_kept_processes") or IO_KEPT)
+    return f"터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)와 {names}"
 
 
 def io_rule(data):
@@ -372,7 +380,7 @@ def io_rule(data):
             "- 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.\n"
             f"- DM이 전달되고 **{f['lead']}**이 지나기 전에는 취소하지 않습니다.\n"
             f"{spared}"
-            f"- 로그인 세션이 서 있는 프로세스({IO_KEPT})는 종료하지 않습니다.\n\n"
+            f"- 로그인 세션이 서 있는 프로세스는 종료하지 않습니다: {io_kept(r['values'])}.\n\n"
             "로그인 노드 프로세스 하나하나의 I/O 점유율은 그 프로세스가 읽고 쓴 바이트로 나눈 추정값입니다.\n")
 
 
@@ -401,11 +409,23 @@ def idle_criterion(data):
     return f"GPU가 쉬었다는 것은 그 GPU의 사용률이 **{level:g}%{'' if level == 0 else ' 이하'}**였다는 뜻입니다.\n"
 
 
+def admins(entry):
+    """When the administrators hear of what a person was told (the register's
+    admins_after_seconds, counted from the person's notice): at once, after that long, or
+    not at all (null); nothing while the register does not say."""
+    if "admins_after_seconds" not in entry:
+        return ""
+    after = entry["admins_after_seconds"]
+    if after is None:
+        return " 관리자에게는 따로 알리지 않습니다."
+    return f" 알려 드린 뒤 {'하루' if after == 86400 else _hours(after / 3600)} 넘게 그대로이면 관리자에게도 알립니다." if after else " 관리자에게도 함께 알립니다."
+
+
 def told_rule(rule_id, what, who):
     """A rule that tells the person (the register's person alerts), each part the
     register's: whether WHAT is forbidden (forbids), from when WHO is told (after_seconds,
-    said with the span, or at once), how often again while it lasts (repeat_hours), and
-    that nothing is stopped by itself. Nothing while the cluster does not run the rule."""
+    said with the span, or at once), how often again while it lasts (repeat_hours), when
+    the administrators hear (admins()), and that nothing is stopped by itself. Nothing while the cluster does not run the rule."""
 
     def sentence(data):
         r = rule(data, rule_id)
@@ -416,7 +436,7 @@ def told_rule(rule_id, what, who):
         when = f"{_hours(span / 3600)} 넘게 이어지면" if span else "발견되면"
         again = r.get("repeat_hours")
         again = f" 계속되는 동안 {'하루' if again == 24 else _hours(again)}마다 다시 알려 드립니다." if again else ""
-        return f"{law} {when} {who} DM으로 알려 드립니다.{again} 자동으로 종료하지는 않습니다.\n"
+        return f"{law} {when} {who} DM으로 알려 드립니다.{again}{admins(r)} 자동으로 종료하지는 않습니다.\n"
 
     return sentence
 
@@ -594,7 +614,7 @@ def login_limits(data):
 # The schedule's window whose work gives each login its own temporary folders
 # (deepops roles/maintenance_window, the site's maintenance_window_works): until its
 # start the sentence says from when.
-PRIVATE_DIRS_WINDOW = "home_downtime"
+PRIVATE_DIRS_WINDOW = "maintenance"
 
 
 def login_private_dirs(data):

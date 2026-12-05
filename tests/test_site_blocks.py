@@ -111,7 +111,7 @@ class Blocks(unittest.TestCase):
         on = site_blocks.body(DATA, "rule:io-heavy")
         for part in ("`/home` 디스크를 쓴 시간", "최근 15분 평균 I/O 점유율이 **25% 이상**", "같은 15분 안에",
                      "응답 시간(5분 평균)이 **0.1초**를 넘는 컴퓨팅 노드가 1대 이상이면 **과다 점유**",
-                     "로그인 셸, `tmux`와 `screen`의 서버", "읽고 쓴 바이트로 나눈 추정값",
+                     "로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`", "`tmux: server`", "읽고 쓴 바이트로 나눈 추정값",
                      "최근 **3시간** 안에서 합산", "누적 **30분**: DM으로 한 번", "누적 **1시간**: 내 잡과 로그인 노드 프로세스를",
                      "그 시점에 과다 점유가 아니면", "DM이 전달되고 **30분**이 지나기 전", "**5%** 미만인 잡과 프로세스"):  # fmt: skip
             self.assertIn(part, on)
@@ -130,6 +130,8 @@ class Blocks(unittest.TestCase):
         self.assertIn("공유 스토리지 디스크를", text, "no measured filesystem named")
         self.assertIn("응답 시간이 느린 컴퓨팅 노드", text, "no figure the register does not give")
         self.assertNotIn("평균", text)
+        named = site_blocks.body(self.ruled("io-heavy", io_kept_processes=["sshd", "zellij"]), "rule:io-heavy")
+        self.assertIn("창의 셸)와 `sshd`, `zellij`.", named, "the register's names once it carries them")
         self.assertNotIn("미만인 잡과 프로세스", text)
 
     def test_a_rule_that_tells_says_whether_it_forbids_and_that_nothing_is_stopped(self):
@@ -145,6 +147,12 @@ class Blocks(unittest.TestCase):
         self.assertIn("프로세스는 **금지**입니다. 발견되면 그 프로세스를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다", text)
         self.assertEqual(site_blocks.body(barred, "rule:gpu-outside-job:forbids"), "금지\n")
         self.assertEqual(site_blocks.body(DATA, "rule:tunnel:forbids"), "\n")
+        # When the administrators hear is the register's too, and unsaid while it does not say.
+        self.assertNotIn("관리자", text)
+        heard = lambda after: site_blocks.body(dict(DATA, rules=[dict(r, admins_after_seconds=after) if r["id"] == "tunnel" else r for r in DATA["rules"]]), "rule:tunnel")  # noqa: E731
+        self.assertIn("관리자에게도 함께 알립니다.", heard(0))
+        self.assertIn("알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.", heard(86400))
+        self.assertIn("관리자에게는 따로 알리지 않습니다.", heard(None))
         for rule_id in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node"):
             self.assertIn("자동으로 종료하지는 않습니다.", site_blocks.body(DATA, f"rule:{rule_id}"))
             self.assertEqual(site_blocks.body(self.ruled(rule_id, active=False), f"rule:{rule_id}"), "\n")

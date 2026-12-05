@@ -5,7 +5,7 @@ categories: [policy, maintenance]
 pin_until: 2027-02-04
 ---
 
-# 사용 규정 변경과 <!-- BEGIN GENERATED: date:home_downtime -->2026-12-09<!-- END GENERATED: date:home_downtime --> 점검 안내
+# 사용 규정 변경과 <!-- BEGIN GENERATED: date:maintenance -->2026-12-09<!-- END GENERATED: date:maintenance --> 점검 안내
 
 - **<!-- BEGIN GENERATED: day:rules_from -->2026-12-07(월)<!-- END GENERATED: day:rules_from -->부터**
   - <!-- BEGIN GENERATED: rule:io-heavy:title -->공유 스토리지 I/O 과다 점유<!-- END GENERATED: rule:io-heavy:title -->: 자동 취소
@@ -16,13 +16,13 @@ pin_until: 2027-02-04
     - 내 점유율과 누적 시간: <!-- BEGIN GENERATED: command:usage:io -->`usage io`<!-- END GENERATED: command:usage:io -->
   - <!-- BEGIN GENERATED: rule:gpu-outside-job:title -->Slurm 잡 밖 GPU 프로세스<!-- END GENERATED: rule:gpu-outside-job:title -->: <!-- BEGIN GENERATED: rule:gpu-outside-job:forbids -->금지<!-- END GENERATED: rule:gpu-outside-job:forbids -->
   - 컴퓨팅 노드의 Slurm 잡 밖 컨테이너: <!-- BEGIN GENERATED: rule:container-outside-slurm:forbids -->금지<!-- END GENERATED: rule:container-outside-slurm:forbids -->
-- **<!-- BEGIN GENERATED: window:home_downtime -->2026-12-09(수) 02:00부터 10:00까지<!-- END GENERATED: window:home_downtime -->**: 로그인 노드 점검
+- **<!-- BEGIN GENERATED: window:maintenance -->2026-12-09(수) 02:00부터 03:00까지<!-- END GENERATED: window:maintenance -->**: 로그인 노드 점검
   - 로그인 노드의 세션: 종료. 시작과 종료는 <!-- BEGIN GENERATED: chat:status -->`#infra-status`<!-- END GENERATED: chat:status --> 채널에 안내
   - `/home/data`의 폴더: 소유자의 홈 `/home/<아이디>/from-data/<폴더>`로 이동. 옛 경로는 없어짐
-    - 작업 폴더나 출력 경로가 `/home/data` 아래인 잡: 취소
+    - 작업 폴더, 스크립트, 출력 경로가 `/home/data` 아래인 잡: 취소
     - 여럿이 함께 쓰는 데이터: 공동작업 폴더 신청 (`<!-- BEGIN GENERATED: bot:command -->/cluster<!-- END GENERATED: bot:command --> project`)
   - 로그인 노드의 `/tmp`, `/var/tmp`: 사용자마다 분리. 기존 파일은 각자의 새 공간으로 이동
-  - 그 밖의 잡: 영향 없음
+  - `/home/data`를 쓰지 않는 잡: 영향 없음
   - 2026-12-05(토)로 알린 `/home` 점검과 클러스터 일시 중단: 취소
 - **<!-- BEGIN GENERATED: time:limits_from -->2026-12-09(수) 10:00<!-- END GENERATED: time:limits_from -->부터**
   - 디스크 한도 시행: `/home` <!-- BEGIN GENERATED: quota:/home:block_hard -->10 TiB<!-- END GENERATED: quota:/home:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/home:inode_hard -->3,000만<!-- END GENERATED: quota:/home:inode_hard --> 개), `/scratch` <!-- BEGIN GENERATED: quota:/scratch:block_hard -->5 TiB<!-- END GENERATED: quota:/scratch:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/scratch:inode_hard -->1,500만<!-- END GENERATED: quota:/scratch:inode_hard --> 개), 로그인 노드 `/` <!-- BEGIN GENERATED: quota:/:block_hard -->20 GiB<!-- END GENERATED: quota:/:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/:inode_hard -->58,593<!-- END GENERATED: quota:/:inode_hard -->개)

@@ -99,7 +99,6 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 <!-- BEGIN GENERATED: rule:tunnel -->
 터널 프로그램은 금지가 아니며, 사실만 알려 드립니다. 5분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:tunnel -->
-관리자에게도 알립니다.
 
 ### 외부 공개 포트 { #exposed-port }
 
@@ -108,7 +107,6 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 <!-- BEGIN GENERATED: rule:exposed-port -->
 다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는 금지가 아니며, 사실만 알려 드립니다. 30분 넘게 이어지면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:exposed-port -->
-관리자에게도 알립니다.
 
 ## 로그인 노드 한도 { #login }
 
@@ -158,7 +156,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 - 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.
 - DM이 전달되고 **30분**이 지나기 전에는 취소하지 않습니다.
 - I/O 점유율이 **5%** 미만인 잡과 프로세스는 취소하지 않습니다.
-- 로그인 세션이 서 있는 프로세스(로그인 셸, `tmux`와 `screen`의 서버와 그 창의 셸, `sshd`, `systemd`)는 종료하지 않습니다.
+- 로그인 세션이 서 있는 프로세스는 종료하지 않습니다: 터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`, `sshd-session`, `systemd`, `(sd-pam)`, `login`, `tmux: server`, `screen`, `mosh-server`.
 
 로그인 노드 프로세스 하나하나의 I/O 점유율은 그 프로세스가 읽고 쓴 바이트로 나눈 추정값입니다.
 <!-- END GENERATED: rule:io-heavy -->
@@ -182,7 +180,6 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 <!-- BEGIN GENERATED: rule:container-outside-slurm -->
 컴퓨팅 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는 **금지**입니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:container-outside-slurm -->
-알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.
 
 ### 로그인 노드 컨테이너 { #containers-login }
 
@@ -191,7 +188,6 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 <!-- BEGIN GENERATED: rule:container-login-node -->
 로그인 노드에서 Slurm 잡 밖에 실행 중인 컨테이너는 금지가 아니며, 사실만 알려 드립니다. 발견되면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.
 <!-- END GENERATED: rule:container-login-node -->
-알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.
 
 ## 대시보드
 

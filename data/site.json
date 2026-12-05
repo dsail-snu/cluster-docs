@@ -801,8 +801,8 @@
   },
   "commands_retired_pattern": "(?<![#\\w/.-])(scratch\\-space|disk\\-usage|gpu\\-usage)(?![\\w.-])",
   "dates": {
-    "home_downtime": "2026-12-09",
     "limits_from": "2026-12-09",
+    "maintenance": "2026-12-09",
     "notice_day": "2026-11-25",
     "rules_from": "2026-12-07"
   },
@@ -1852,13 +1852,14 @@
     },
     {
       "not": [
+        "자동 취소 잡(?!과 프로세스)",
         "중단 노드 \\(drain, down\\)",
         "대기 중인 잡 \\(최대\\)",
         "사용자별 GPU 잡 \\(실행 중\\)"
       ],
       "scope": [],
       "title_not": [],
-      "use": "중단 노드, 자동 취소 잡, 최대 대기 중인 잡, 사용자별 실행 중인 GPU 잡, 프로젝트별 사용량",
+      "use": "중단 노드, 자동 취소 잡과 프로세스, 최대 대기 중인 잡, 사용자별 실행 중인 GPU 잡, 프로젝트별 사용량",
       "why": "The state is in the table's 상태 column, the qualifier before the subject."
     },
     {
@@ -2177,8 +2178,8 @@
     ]
   },
   "windows": {
-    "home_downtime": {
-      "end": "2026-12-09T10:00",
+    "maintenance": {
+      "end": "2026-12-09T03:00",
       "start": "2026-12-09T02:00"
     }
   }

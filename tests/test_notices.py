@@ -57,6 +57,25 @@ class ParseTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=what):
                 notices.parse(path, text)
 
+    def test_the_lead_is_noun_phrases_with_one_sentence_at_most(self):
+        """Owner 2026-12-05: a notice reads as every Slack message of the cluster does, in
+        noun phrases; a correction or an apology may be said once, as a bullet of its own."""
+        path = "docs/news/posts/2026-11-19-docs-site.md"
+        nouns = GOOD.replace("- **2026-11-19부터** 요약", "- **2026-11-19부터**\n  - 대상: 내 잡\n  - 한도에 이르면 새 잡 제출 보류. 그 전에 정리 필요")
+        self.assertIn("대상: 내 잡", notices.parse(path, nouns).summary)
+        sorry = nouns.replace("- **2026-11-19부터**\n", "- **2026-11-18** 알려 드린 점검을 진행하지 못했습니다.\n- **2026-11-19부터**\n")
+        self.assertIn("진행하지 못했습니다", notices.parse(path, sorry).summary)
+        refused = {
+            "a sentence in an item": nouns.replace("대상: 내 잡", "내 잡이 취소됩니다."),
+            "a request": nouns.replace("대상: 내 잡", "미리 정리해 주세요"),
+            "two sentences": sorry.replace("못했습니다.", "못했습니다. 죄송합니다."),
+            "a second sentence": sorry.replace("대상: 내 잡", "내 잡이 취소됩니다."),
+        }
+        for what, text in refused.items():
+            with self.assertRaisesRegex(ValueError, "noun phrases", msg=what):
+                notices.parse(path, text)
+        notices.parse(path, GOOD + "\n자세한 내용입니다.\n")  # below the lead a notice explains in sentences
+
     def test_a_link_to_another_notice_reads_as_its_page(self):
         """A notice file is served at news/YYYY/MM/DD/slug/, not at its path."""
         text = notices.absolute("- **2026-11-25부터** [지난 공지](2026-11-19-gpu-count-rule.md)", "https://x.example/docs/",

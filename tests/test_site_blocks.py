@@ -32,9 +32,12 @@ DATA = {
          "anchor": "policy/rules/#io",
          "values": {"slurm_usage_report_io_share": 0.25, "slurm_usage_report_io_minutes": 15,
                     "slurm_usage_report_io_cancel_after_hours": 1, "slurm_usage_report_io_cancel_warn_hours": 0.5,
-                    "slurm_usage_report_io_cancel_window_hours": 3}},
-        {"id": "tunnel", "title": "터널 프로그램", "action": "notice", "check": "tool", "active": True,
-         "anchor": "policy/rules/#tunnel", "values": {}},
+                    "slurm_usage_report_io_cancel_window_hours": 3, "io_mounts": ["/home"],
+                    "io_slow_seconds": {"/home": 0.1}, "io_cancel_spared_share": 0.05}},
+        *({"id": i, "title": i, "action": "notice", "check": "tool", "active": True, "anchor": f"policy/rules/#{i}", "values": {}}
+          for i in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm")),
+        {"id": "outbound-ssh", "title": "외부 SSH 접속 빈도", "action": "notice, refuse", "check": "tool", "active": True,
+         "anchor": "policy/rules/#outbound-ssh", "values": {"egress_policy_ssh_rate": "20/minute", "egress_policy_ssh_burst": 30}},
     ],
     "slurm": {"kill_wait_seconds": 30, "preempt_grace_seconds": 30, "sigkill_after_seconds": 60},
     "quota": {"/data": {"block_hard_tib": 2.0, "block_warn_tib": 1.8, "inode_hard": 6000000, "inode_warn": 5400000}},
@@ -102,26 +105,52 @@ class Blocks(unittest.TestCase):
 
     def test_the_io_rule_counts_added_up_time_and_cancels_only_where_the_cluster_does(self):
         """Owner 2026-12-04: one DM at the warning step, then the cancel; the figures are the
-        register's, so a notice and the rules page cannot state two rules."""
-        stored = dict(DATA, storage={"/home": {}})
-        on = site_blocks.body(stored, "rule:io-heavy")
-        for part in ("`/home`의", "**25% 이상**", "최근 **3시간** 안에 누적 **30분**", "누적 **1시간**",
-                     "DM을 받은 뒤 **30분**", "알림만 갑니다"):  # fmt: skip
+        register's, so a notice and the rules page cannot state two rules. Owner 2026-12-05:
+        the notice says the rule in few words (과다 점유, the time added up), and the rules
+        page alone the three cases nothing is cancelled."""
+        on = site_blocks.body(DATA, "rule:io-heavy")
+        for part in ("`/home` 디스크를 쓴 시간", "**25% 이상**", "**0.1초**를 넘는 컴퓨팅 노드가 1대 이상이면 **과다 점유**",
+                     "최근 **3시간** 안에서 합산", "누적 **30분**: DM으로 한 번", "누적 **1시간**: 내 잡과 로그인 노드 프로세스를",
+                     "그 시점에 과다 점유가 아니면", "DM이 전달되고 **30분**이 지나기 전", "**5%** 미만인 잡과 프로세스"):  # fmt: skip
             self.assertIn(part, on)
-        self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in ("share", "window", "notice", "cancel", "lead")],
-                         ["25%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
+        figures = ("share", "slow", "spared", "window", "notice", "cancel", "lead")
+        self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in figures],
+                         ["25%\n", "0.1초\n", "5%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
         off = self.ruled("io-heavy", slurm_usage_report_io_cancel_after_hours=0)
-        self.assertIn("**15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
+        self.assertIn("과다 점유가 **15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
         self.assertIn("자동으로 취소하지는 않습니다", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("누적", site_blocks.body(off, "rule:io-heavy"))
         with self.assertRaises(SystemExit):
             site_blocks.body(off, "rule:io-heavy:cancel")
         self.assertIn("알리거나 제한하지는 않습니다", site_blocks.body(self.ruled("io-heavy", active=False), "rule:io-heavy"))
-        self.assertIn("공유 스토리지의 읽기나", site_blocks.body(DATA, "rule:io-heavy"), "no measured filesystem named")
+        bare = self.ruled("io-heavy", io_mounts=[], io_slow_seconds={}, io_cancel_spared_share=0)
+        text = site_blocks.body(dict(bare, storage={}), "rule:io-heavy")
+        self.assertIn("공유 스토리지 디스크를", text, "no measured filesystem named")
+        self.assertIn("응답 시간이 느린 컴퓨팅 노드", text, "no figure the register does not give")
+        self.assertNotIn("미만인 잡과 프로세스", text)
 
-    def test_a_rule_that_only_tells_says_so_while_the_cluster_runs_it(self):
-        self.assertIn("DM으로 알려 드립니다", site_blocks.body(DATA, "rule:tunnel"))
-        self.assertEqual(site_blocks.body(self.ruled("tunnel", active=False), "rule:tunnel"), "\n")
+    def test_a_rule_that_only_tells_says_so_and_that_nothing_is_stopped(self):
+        for rule_id in ("tunnel", "exposed-port", "gpu-outside-job"):
+            text = site_blocks.body(DATA, f"rule:{rule_id}")
+            self.assertIn("DM으로 알려 드리고, 관리자에게도 알립니다. 자동으로 종료하지는 않습니다.", text)
+            self.assertEqual(site_blocks.body(self.ruled(rule_id, active=False), f"rule:{rule_id}"), "\n")
+        self.assertIn("하루 넘게 그대로이면 관리자에게도 알립니다.", site_blocks.body(DATA, "rule:container-outside-slurm"))
+
+    def test_outbound_ssh_says_the_rate_the_register_gives(self):
+        text = site_blocks.body(DATA, "rule:outbound-ssh")
+        self.assertIn("**1분에 20번**을 넘으면(짧은 순간에는 30번까지) 넘는 접속은 거부됩니다. 그 사용자에게 DM", text)
+        hourly = self.ruled("outbound-ssh", egress_policy_ssh_rate="100/hour")
+        self.assertIn("**1시간에 100번**", site_blocks.body(hourly, "rule:outbound-ssh"))
+        self.assertEqual(site_blocks.body(self.ruled("outbound-ssh", active=False), "rule:outbound-ssh"), "\n")
+
+    def test_a_notice_lists_a_rule_by_its_figures(self):
+        """Owner 2026-12-05: a notice's lead is noun phrases, so it takes a rule's figures,
+        not the rules page's sentence."""
+        self.assertEqual([site_blocks.body(DATA, f"rule:gpu-idle:{f}") for f in ("told", "cancel", "warn")],
+                         ["2시간\n", "6시간\n", "1시간\n"])
+        limited = dict(DATA, login={"cpus": 8, "memory_gib": 64, "tasks": 4096})
+        self.assertEqual(site_blocks.body(limited, "login:limits:parts"), ", ".join(site_blocks.login_parts(limited)) + "\n")
+        self.assertIn("CPU 8개", site_blocks.body(limited, "login:limits:parts"))
 
     def test_a_span_of_hours_reads_as_the_pages_say_it(self):
         self.assertEqual([site_blocks._hours(h) for h in (2, 0.5, 1.5, 0.25)], ["2시간", "30분", "1시간 30분", "15분"])

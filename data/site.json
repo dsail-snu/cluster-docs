@@ -801,7 +801,7 @@
   },
   "commands_retired_pattern": "(?<![#\\w/.-])(scratch\\-space|disk\\-usage|gpu\\-usage)(?![\\w.-])",
   "dates": {
-    "home_downtime": "2026-12-05",
+    "home_downtime": "2026-12-09",
     "limits_from": "2026-12-09",
     "notice_day": "2026-11-25"
   },

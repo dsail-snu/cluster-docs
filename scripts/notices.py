@@ -50,6 +50,10 @@ SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # bullet each, starting with the day it takes effect. A bullet's further lines are indented.
 TITLE_MAX = 40
 LEAD_ITEM = re.compile(r"- \*\*\d{4}-\d{2}-\d{2}\D")
+# The lead is noun phrases, as every message the cluster says in Slack (owner 2026-12-05):
+# no line of it ends a sentence. One sentence may stand, a correction or an apology said to
+# the readers, as a dated bullet of its own.
+SENTENCE = re.compile(r"(?:니다|세요|시오|어요|아요|해요|지요|까요)[.!?]?(?=\s|$)")
 # Slack's limits on a header's text and a section's text (the lead is held to the same):
 # a longer one is refused, not cut.
 HEADER_MAX, SECTION_MAX = 150, 3000
@@ -131,6 +135,10 @@ def parse(path, text, dates=None):
     for line in summary.splitlines():
         if line.strip() and not line.startswith("  ") and not LEAD_ITEM.match(line):
             raise ValueError(f"the summary is dated bullets only ('- **YYYY-MM-DD부터** ...'), not {line[:40]!r}")
+    said = [line for line in summary.splitlines() for _ in SENTENCE.finditer(line)]
+    if len(said) > 1 or any(line.startswith("  ") for line in said):
+        raise ValueError("the summary is noun phrases ('대상: 내 잡'); one sentence at most, a dated bullet of its own, "
+                         f"not {said[-1].strip()[:40]!r}")
     expected = f"{day:%Y-%m-%d}-{slug}.md"
     if Path(path).name != expected:
         raise ValueError(f"file name must be {expected}")

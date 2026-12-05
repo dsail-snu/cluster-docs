@@ -43,8 +43,14 @@ Generators:
                   added up, the DM and the cancel), container-outside-slurm, tunnel,
                   exposed-port (that the person is told); a rule the cluster does not
                   run says so, or nothing
-  rule:io-heavy:share, :window, :notice, :cancel, :lead
-                  one figure of the I/O rule as a notice lists it: 25%, 3시간, 30분, 1시간
+  rule:io-heavy:share, :slow, :spared, :window, :notice, :cancel, :lead
+                  one figure of the I/O rule as a notice lists it: 25%, 0.1초, 5%, 3시간,
+                  30분, 1시간, 30분
+  rule:gpu-idle:told, :cancel, :warn
+                  one figure of the rule on jobs leaving their GPUs idle: 2시간, 6시간, 1시간
+  rule:outbound-ssh, rule:gpu-outside-job
+                  the limit on new SSH connections to one outside address; that a GPU
+                  process outside a job is told
   rule:ID:title, rule:ID:check
                   the rule's title, and the command that shows a person where they stand
   env:table       the users' environment variables: each with its value in a login and
@@ -76,6 +82,8 @@ Generators:
                   no bot (site.json services.bot)
   login:limits    the login nodes' per-person limits as a sentence (CPUs, memory,
                   processes), or that none is set
+  login:limits:parts
+                  the same limits alone, as a notice lists them: CPU 8개, 메모리 64 GB
   bot:command     the cluster bot's slash command
   bot:subcommands the cluster bot's slash command and subcommands as a table, with their
                   Korean help
@@ -276,13 +284,36 @@ def _percent(fraction):
     return f"{round(fraction * 100)}%"
 
 
+def idle_figures(data):
+    """The figures of the rule on jobs leaving their GPUs idle, as a notice's noun phrases say them (the register's
+    values): told, the idle hours that tell; with a cancel, cancel and warn (how long
+    before it the person is told)."""
+    v = rule(data, "gpu-idle")["values"]
+    out = {"told": _hours(v["slurm_usage_report_idle_hours"])}
+    if v.get("slurm_usage_report_cancel_after_hours"):
+        out.update(cancel=_hours(v["slurm_usage_report_cancel_after_hours"]), warn=_hours(v["slurm_usage_report_cancel_warn_hours"]))
+    return out
+
+
+def _seconds(seconds):
+    """SECONDS as the pages say a response time: 0.1 -> 0.1초."""
+    return f"{seconds:g}초"
+
+
 def io_figures(data):
-    """The I/O rule's figures as the pages say them (the register's values): share, and
-    with a cancel the window the time is added up over, the time that sends the DM
-    (the cancel's warning step), the cancel's, and the least time between the two (lead);
-    without one, notice is the minutes that tell."""
+    """The I/O rule's figures as the pages say them (the register's values): share, slow
+    (the response time over which a node counts as slow, when every measured filesystem
+    has the same) and spared (the share under which a job or a process is never
+    cancelled); with a cancel the window the time is added up over, the time that sends
+    the DM (the cancel's warning step), the cancel's, and the least time between the two
+    (lead); without one, notice is the minutes that tell."""
     v = rule(data, "io-heavy")["values"]
     out = {"share": _percent(v["slurm_usage_report_io_share"])}
+    slow = set((v.get("io_slow_seconds") or {}).values())
+    if len(slow) == 1:
+        out["slow"] = _seconds(slow.pop())
+    if v.get("io_cancel_spared_share"):
+        out["spared"] = _percent(v["io_cancel_spared_share"])
     after, warn = v.get("slurm_usage_report_io_cancel_after_hours", 0), v.get("slurm_usage_report_io_cancel_warn_hours", 0)
     if after:
         out.update(window=_hours(v["slurm_usage_report_io_cancel_window_hours"]), notice=_hours(after - warn),
@@ -292,43 +323,76 @@ def io_figures(data):
     return out
 
 
+# How long the share and the response time are averaged over: the rule's own recording
+# (deepops roles/prometheus rules/io-usage.yml), not in the register yet.
+IO_AVERAGED = "15분"
+
+
 def io_rule(data):
     """The rule on one person's share of a shared filesystem's I/O while its clients are
-    slow: the measured filesystems (site.json storage), the DM, and the cancel when the
-    cluster runs one. How slow, and how small a job's part is left alone, are not in
-    the register, so the sentence gives no figure for them."""
+    slow, in the notice's terms: what 과다 점유 is (the share, the slow response), the
+    time added up, the DM, and with a cancel what is cancelled, in which order, and the
+    three cases it is not (the guards the notice leaves out)."""
     r = rule(data, "io-heavy")
     if not r["active"]:
         return "공유 스토리지의 I/O를 사용자별로 따로 알리거나 제한하지는 않습니다.\n"
     f = io_figures(data)
-    mounts = ", ".join(f"`{m}`" for m in data.get("storage", {})) or "공유 스토리지"
-    head = (f"계산 노드에서 {mounts}의 읽기나 쓰기 응답이 느려진 동안, 한 사람의 I/O 점유율(그 사람의 모든 잡과 "
-            f"로그인 노드 작업의 합)이 **{f['share']} 이상**이면 그 시간을 셉니다.")
+    mounts = ", ".join(f"`{m}`" for m in r["values"].get("io_mounts") or data.get("storage", {})) or "공유 스토리지"
+    slow = f"**{f['slow']}**를 넘는" if "slow" in f else "느린"
+    head = (f"**I/O 점유율**은 한 사람의 모든 잡과 로그인 노드 프로세스가 {mounts} 디스크를 쓴 시간을 모든 사용자가 쓴 시간으로 나눈 값입니다. "
+            f"최근 {IO_AVERAGED} 평균 I/O 점유율이 **{f['share']} 이상**이고, 같은 {IO_AVERAGED} 안에 {mounts} 응답 시간이 {slow} "
+            "컴퓨팅 노드가 1대 이상이면 **과다 점유**입니다.")
     if "cancel" not in f:
-        return f"{head} 그 상태가 **{f['notice']}** 이어지면 DM으로 알려 드립니다. 잡을 자동으로 취소하지는 않습니다.\n"
-    return (f"{head} 최근 **{f['window']}** 안에 누적 **{f['notice']}**이면 DM으로 한 번 알려 드립니다. 이 DM에 내 점유율, "
-            f"자동 취소될 잡, 가장 이른 취소 시각이 적힙니다. 누적 **{f['cancel']}**이면 그 사람의 잡 중 I/O가 큰 잡부터, "
-            f"점유율이 {f['share']} 아래가 될 때까지 자동으로 취소합니다. 취소는 DM을 받은 뒤 **{f['lead']}**이 지나야 일어나고, "
-            "그 공유 스토리지의 I/O가 거의 없는 잡은 취소하지 않습니다. 로그인 노드 작업만으로 기준을 넘으면 알림만 갑니다.\n")
+        return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다. 잡을 자동으로 취소하지는 않습니다.\n"
+    spared = f"- I/O 점유율이 **{f['spared']}** 미만인 잡과 프로세스는 취소하지 않습니다.\n" if "spared" in f else ""
+    return (f"{head} 과다 점유 시간은 최근 **{f['window']}** 안에서 합산합니다.\n\n"
+            f"- 누적 **{f['notice']}**: DM으로 한 번 알려 드립니다. 내 점유율, 누적 시간, 자동 취소될 잡과 프로세스가 적힙니다.\n"
+            f"- 누적 **{f['cancel']}**: 내 잡과 로그인 노드 프로세스를 I/O 점유율이 큰 것부터, 내 점유율이 {f['share']} 미만이 될 때까지 자동으로 취소합니다.\n\n"
+            "자동 취소하지 않는 경우:\n\n"
+            "- 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.\n"
+            f"- DM이 전달되고 **{f['lead']}**이 지나기 전에는 취소하지 않습니다.\n"
+            f"{spared}")
+
+
+SSH_UNITS = {"second": "1초", "minute": "1분", "hour": "1시간"}
+
+
+def outbound_ssh_rule(data):
+    """The limit on new SSH connections from the cluster to one outside address: the rate
+    and the burst the register gives, that the excess is refused and the person told."""
+    r = rule(data, "outbound-ssh")
+    if not r["active"]:
+        return "\n"
+    v = r["values"]
+    count_, _, unit = str(v["egress_policy_ssh_rate"]).partition("/")
+    told = " 그 사용자에게 DM으로 알려 드립니다." if "notice" in r["action"] else ""
+    return (f"한 사람이 클러스터에서 밖의 같은 주소로 여는 새 SSH 접속이 **{SSH_UNITS[unit]}에 {count_}번**을 넘으면"
+            f"(짧은 순간에는 {v['egress_policy_ssh_burst']}번까지) 넘는 접속은 거부됩니다.{told}\n")
 
 
 def told_rule(rule_id, sentence):
     """A rule that only tells the person (the register's person alerts): SENTENCE while
-    the cluster runs it, else nothing."""
-    return lambda data: sentence + "\n" if rule(data, rule_id)["active"] else "\n"
+    the cluster runs it, else nothing. No such rule stops anything by itself."""
+    return lambda data: sentence + " 자동으로 종료하지는 않습니다.\n" if rule(data, rule_id)["active"] else "\n"
 
 
 # The rules a page states as a sentence, each from the register's own values. A rule
 # without one here is stated by another block (disk: quota:section, login-limits:
-# login:limits, membership-end: policy:leave_grace_days and bot:leave).
+# login:limits, membership-end: policy:leave_grace_days and bot:leave). Whether a thing
+# is forbidden is the page's own sentence (the owner's decision, 2026-12-05); a block
+# says what the cluster does about it.
+ADMINS_TOO = "관리자에게도 알립니다."
 RULE_SENTENCES = {
     "gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule, "queued-jobs": queued_rule,
-    "io-heavy": io_rule,
+    "io-heavy": io_rule, "outbound-ssh": outbound_ssh_rule,
+    "gpu-outside-job": told_rule(
+        "gpu-outside-job", f"Slurm 잡 밖에서 GPU를 쓰는 프로세스가 있으면 그 프로세스를 실행한 사용자에게 DM으로 알려 드리고, {ADMINS_TOO}"),
     "container-outside-slurm": told_rule(
-        "container-outside-slurm", "Slurm 잡 밖에서 실행 중인 컨테이너가 있으면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다."),
-    "tunnel": told_rule("tunnel", "터널 프로그램이 실행 중이면 그 프로그램을 실행한 사용자에게 DM으로 알려 드립니다."),
+        "container-outside-slurm", "Slurm 잡 밖에서 실행 중인 컨테이너가 있으면 그 컨테이너를 실행한 사용자에게 DM으로 알려 드립니다. "
+        f"하루 넘게 그대로이면 {ADMINS_TOO}"),
+    "tunnel": told_rule("tunnel", f"터널 프로그램이 실행 중이면 그 프로그램을 실행한 사용자에게 DM으로 알려 드리고, {ADMINS_TOO}"),
     "exposed-port": told_rule(
-        "exposed-port", "내 프로그램이 다른 컴퓨터에서 접속할 수 있는 주소로 포트를 열어 두면 DM으로 알려 드립니다."),
+        "exposed-port", f"내 프로그램이 다른 컴퓨터에서 접속할 수 있는 주소로 포트를 열어 두면 DM으로 알려 드리고, {ADMINS_TOO}"),
 }  # fmt: skip
 
 
@@ -339,8 +403,9 @@ def rule_block(data, arg):
         return entry["title"] + "\n"
     if what == "check":
         return f"`{entry['check']}`\n"
-    if rule_id == "io-heavy" and what in io_figures(data):
-        return io_figures(data)[what] + "\n"
+    figures = {"io-heavy": io_figures, "gpu-idle": idle_figures}.get(rule_id)
+    if figures and what in figures(data):
+        return figures(data)[what] + "\n"
     if what or rule_id not in RULE_SENTENCES:
         raise SystemExit(f"unknown generated block: rule:{arg}")
     return RULE_SENTENCES[rule_id](data)
@@ -696,6 +761,8 @@ def body(data, name):
         return rule_block(data, arg)
     if name == "login:limits":
         return login_limits(data)
+    if name == "login:limits:parts":  # the limits alone, as a notice's noun phrase lists them
+        return ", ".join(login_parts(data)) + "\n"
     if kind == "bot" and arg in ("section", "unban", "leave", "data", "join", "unban_agents"):
         return bot(data, arg)
     if name == "bot:command":

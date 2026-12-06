@@ -53,10 +53,12 @@ FIELDS = ("purpose", "topic", "title")
 DAYS = {"Mon": "월요일", "Tue": "화요일", "Wed": "수요일", "Thu": "목요일", "Fri": "금요일", "Sat": "토요일",
         "Sun": "일요일"}  # fmt: skip
 CALENDAR = re.compile(r"(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun) +)?\*-\*-\* +(\d{2}):(\d{2})(?::00)?")
-REPORTS = {  # what each of the status channel's reports holds (site.json reports); {idle_job}: the glossary's
-    "usage": ("GPU 사용 현황", "누가 어떤 GPU를 쓰는지, 남은 GPU, {idle_job}"),
-    "weekly": ("주간 GPU 사용", "지난 한 주 사용자별 GPU 시간과 GPU 유휴 시간"),
-    "disk": ("디스크 사용량", "사용자별, 공간별 디스크 사용량과 경고 수준 초과 사용자"),
+# What each of the status channel's reports holds (site.json reports); its message's title
+# is the code's (site.json report_titles), never typed here; {idle_job}: the glossary's.
+REPORTS = {
+    "usage": "누가 어떤 GPU를 쓰는지, 남은 GPU, {idle_job}",
+    "weekly": "지난 한 주 사용자별 GPU 시간과 GPU 유휴 시간",
+    "disk": "사용자별, 공간별 디스크 사용량과 경고 수준 초과 사용자",
 }
 
 
@@ -144,12 +146,12 @@ def fill(text, data, role=""):
             return site_blocks.rule_block(data, name.removeprefix("rule:")).strip()
         if name == "reports":
             idle = site_blocks.term(data, "idle_job")
-            return _table(("언제", "무엇"), [(when(data["reports"][k]), f"{short}: {what.format(idle_job=idle)}")
-                                             for k, (short, what) in REPORTS.items()])  # fmt: skip
+            return _table(("언제", "무엇"), [(when(data["reports"][k]), f"{data['report_titles'][k]}: {what.format(idle_job=idle)}")
+                                             for k, what in REPORTS.items()])  # fmt: skip
         if name == "reports:inline":
-            return " | ".join(f"{when(data['reports'][k])} {short}" for k, (short, _) in REPORTS.items())
+            return " | ".join(f"{when(data['reports'][k])} {data['report_titles'][k]}" for k in REPORTS)
         if name == "reports:names":
-            return ", ".join(short for short, _ in REPORTS.values())
+            return ", ".join(data["report_titles"][k] for k in REPORTS)
         if name.startswith("term:"):
             return site_blocks.term(data, name.removeprefix("term:"))
         raise ValueError(f"[[{name}]]: unknown placeholder")

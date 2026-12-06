@@ -698,8 +698,8 @@ def quota_section(data):
     there are none."""
     q, p = data["quota"], data["policy"]
     if not q:
-        return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack 디스크 리포트"
-                f"({report_when(data, 'disk')})로 알려 드립니다.\n")
+        return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack의 디스크 사용 현황"
+                f"({report_when(data, 'disk')})으로 알려 드립니다.\n")
     start = since(data, "limits_from")
     start = f"**{start}부터** " if start else ""
     at = "더 쓸 수 없고, 새 잡 제출도 보류됩니다" if p.get("submit_holds_disk") else "더 쓸 수 없습니다"

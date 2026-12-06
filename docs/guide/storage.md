@@ -125,7 +125,7 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 <!-- END GENERATED: quota:section -->
 
 - 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:disk:what -->.
-  전체는 Slack 디스크 리포트(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)로 봅니다.
+  전체는 Slack의 디스크 사용 현황(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)으로 봅니다.
 
 ### `/scratch`: 빠른 작업 공간
 

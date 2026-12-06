@@ -256,7 +256,7 @@ class Blocks(unittest.TestCase):
     def test_the_limits_appear_when_the_cluster_sets_them(self):
         none = dict(DATA, quota={})
         self.assertIn("디스크 한도는 없습니다", site_blocks.quota_section(none))
-        self.assertIn("디스크 리포트(매일 08:30)", site_blocks.quota_section(none))
+        self.assertIn("디스크 사용 현황(매일 08:30)", site_blocks.quota_section(none))
         self.assertEqual(site_blocks.quota_each(none, "/scratch"), "\n")
         q = {"/home": {"block_hard_tib": 10.0, "block_warn_tib": 9.0, "inode_hard": 30000000, "inode_warn": 27000000}}
         on = dict(DATA, quota=q, policy=dict(DATA["policy"], submit_holds_disk=True))

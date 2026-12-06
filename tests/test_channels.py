@@ -97,7 +97,7 @@ class TheRealGuides(unittest.TestCase):
     def test_the_status_channel_lists_its_reports_from_the_data(self):
         """slack/status.md listed its report kinds by hand, one of them under an old name."""
         names = channels.fill("[[reports:names]]", DATA)
-        self.assertEqual(names, ", ".join(short for short, _ in channels.REPORTS.values()))
+        self.assertEqual(names, ", ".join(DATA["report_titles"][k] for k in channels.REPORTS))
         status = channels.document(DATA)["channels"]["status"]
         self.assertIn(names, json.dumps(status, ensure_ascii=False))
         self.assertIn(channels.site_blocks.term(DATA, "idle_job"), json.dumps(status, ensure_ascii=False))

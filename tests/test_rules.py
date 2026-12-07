@@ -64,5 +64,27 @@ class RetiredCommands(unittest.TestCase):
             self.assertTrue(pattern.search(f"run `{old}` now"), old)
 
 
+# A rule told by what does not happen (owner 2026-12-07: "누적 1시간째에 취소한다" says it):
+# "종료하지는 않습니다", a list headed "취소하지 않는 경우:", "금지가 아니며, 사실만".
+INDIRECT = re.compile(r"지는 않습니다|지 않는 경우:|사실만 알려")
+
+
+class Direct(unittest.TestCase):
+    """A rule says when X, Y happens; never the cases where nothing does."""
+
+    def test_no_page_and_no_rule_sentence_is_told_by_what_does_not_happen(self):
+        texts = {p.relative_to(ROOT).as_posix(): p.read_text() for top in PAGES for p in sorted((ROOT / top).rglob("*.md"))}
+        for rule_id, sentence in site_blocks.RULE_SENTENCES.items():
+            off = dict(DATA, rules=[dict(r, active=False) for r in DATA["rules"]])
+            texts[f"rule:{rule_id}"] = sentence(DATA) + sentence(off)
+        found = [f"{name}: {m.group()}" for name, text in texts.items() for m in INDIRECT.finditer(text)]
+        self.assertEqual(found, [])
+
+    def test_the_check_catches_the_sentences_it_was_written_for(self):
+        for old in ("자동으로 종료하지는 않습니다.", "자동 취소하지 않는 경우:", "금지가 아니며, 사실만 알려 드립니다."):
+            self.assertTrue(INDIRECT.search(old), old)
+        self.assertIsNone(INDIRECT.search("다시 실행되지 않습니다."))
+
+
 if __name__ == "__main__":
     unittest.main()

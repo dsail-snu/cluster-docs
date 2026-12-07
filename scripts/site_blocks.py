@@ -240,30 +240,31 @@ def _hours(hours):
 
 
 def idle_rule(data):
-    """The rule on jobs leaving their GPUs idle: told from the idle hours (the register's
-    action names a notice), and the cancel with its warning, or that none is active."""
+    """The rule on jobs leaving their GPUs idle: told from the idle hours and how often
+    again (the register's action names a notice), the cancel, and what restarts the count."""
     r = rule(data, "gpu-idle")
     v = r["values"]
     if not r["active"]:
         return f"{term(data, 'idle_job')}을 따로 알리거나 취소하지 않습니다.\n"
-    told = "알려 드립니다" if "notice" in r["action"] else "사용 현황 리포트에 표시됩니다"
-    text = f"Slurm 잡이 할당받은 GPU를 **{_hours(v['slurm_usage_report_idle_hours'])} 넘게 쓰지 않으면** {told}."
-    if v.get("slurm_usage_report_cancel_after_hours"):
-        text += (f" 할당받은 GPU를 **{_hours(v['slurm_usage_report_cancel_after_hours'])}** 동안 쓰지 않은 잡은 자동으로 취소되며, "
-                 f"취소 **{_hours(v['slurm_usage_report_cancel_warn_hours'])} 전**에 미리 알려 드립니다.")
+    told, cancel = _hours(v["slurm_usage_report_idle_hours"]), v.get("slurm_usage_report_cancel_after_hours")
+    if "notice" in r["action"]:
+        again = f"{_hours(r['repeat_hours'])}마다 " if r.get("repeat_hours") else ""
+        then = f"**{told}**부터 {again}{'알려 드리고' if cancel else '알려 드립니다'}"
     else:
-        text += f" {term(data, 'idle_job')}을 자동으로 취소하지는 않습니다."
-    return text + "\n"
+        then = f"**{told}**부터 사용 현황 리포트에 {'표시되고' if cancel else '표시됩니다'}"
+    if cancel:
+        then += f", **{_hours(cancel)}째에 자동으로 취소**합니다"
+    return f"잡이 할당받은 GPU를 **모두 쓰지 않으면** {then}. 한 장이라도 쓰면 시간은 처음부터 다시 셉니다.\n"
 
 
 def scratch_rule(data):
     """The purge of the scratch space: unused for the stale days, told, removed after the grace days."""
     r = rule(data, "scratch-purge")
     if not r["active"]:
-        return "오래 쓰지 않은 파일을 자동으로 정리하지는 않습니다.\n"
+        return "오래 쓰지 않은 파일을 자동으로 정리하지 않습니다.\n"
     v = r["values"]
-    return (f"**{v['scratch_space_stale_days']}일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 먼저 알려 드린 뒤, "
-            f"그로부터 **{v['scratch_space_grace_days']}일 뒤**까지도 아무도 읽거나 쓰지 않으면 정리합니다.\n")
+    return (f"**{v['scratch_space_stale_days']}일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 "
+            f"**{v['scratch_space_grace_days']}일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.\n")
 
 
 def ssh_rate_rule(data):
@@ -271,16 +272,16 @@ def ssh_rate_rule(data):
     or warn, which only counts and tells)."""
     r = rule(data, "ssh-rate")
     if not r["active"]:
-        return "새 SSH 접속의 빈도를 따로 제한하지는 않습니다.\n"
+        return "새 SSH 접속의 빈도에 따로 한도는 없습니다.\n"
     v = r["values"]
-    warn = round(v["cluster_user_warn_fraction"] * 100)
+    warn = count(round(v["cluster_user_warn_fraction"] * v["ssh_rate_refuse_sessions"]))
     text = (f"한 사람이 **{v['ssh_rate_window_minutes']}분 동안 새 SSH 접속을 {count(v['ssh_rate_refuse_sessions'])}번** "
             "넘게 열면")
     if v["ssh_rate_mode"] != "refuse":
         return text + " DM으로 알려 드립니다.\n"
-    return (text + f" 그 사람의 새 접속이 **{v['ssh_rate_block_minutes']}분 동안 차단**됩니다. 차단된 동안에도 접속을 계속 "
-            f"시도하면 차단이 이어지고(처음부터 최대 {v['ssh_rate_block_max_minutes']}분), 시도를 멈추면 그 시간이 지난 뒤 풀립니다. "
-            f"이미 열려 있는 접속은 끊기지 않습니다. 차단 기준의 {warn}%에 이르면 DM으로 미리 알려 드립니다.\n")
+    return (text + f" 새 접속이 **{v['ssh_rate_block_minutes']}분 동안 차단**됩니다. 차단 중에 계속 시도하면 "
+            f"최대 {v['ssh_rate_block_max_minutes']}분까지 늘어납니다. 열려 있는 접속은 유지됩니다. "
+            f"{warn}번이 되면 DM으로 미리 알려 드립니다.\n")
 
 
 def queued_rule(data):
@@ -339,46 +340,26 @@ def io_figures(data):
     return out
 
 
-def io_kept(values):
-    """The processes the cancel never ends, as the rules page lists them: a session's
-    leader on a terminal (a login shell, a multiplexer's pane), and the programs a
-    session stands on, by the names the register gives (io_kept_processes, deepops
-    cluster_tools login_procs)."""
-    kept = "터미널에서 연 세션의 첫 프로세스(로그인 셸, `tmux`나 `screen` 창의 셸)"
-    names = ", ".join(f"`{n}`" for n in values.get("io_kept_processes") or ())
-    return f"{kept}와 {names}" if names else kept
-
-
 def io_rule(data):
     """The rule on one person's share of a shared filesystem's I/O while its clients are
     slow, in the notice's terms: what 과다 점유 is (the share, the slow response), the
-    time added up, the DM, and with a cancel what is cancelled, in which order, and what
-    the notice leaves out: the cases nothing is cancelled, the processes never ended, and
-    that a process's share is an estimate."""
+    time added up, the DM, and with a cancel what is cancelled, in which order. The
+    cancel's guards only ever spare a job, so they are not listed (owner 2026-12-07)."""
     r = rule(data, "io-heavy")
     if not r["active"]:
-        return "공유 스토리지의 I/O를 사용자별로 따로 알리거나 제한하지는 않습니다.\n"
+        return "공유 스토리지의 I/O를 사용자별로 따로 알리거나 제한하지 않습니다.\n"
     f = io_figures(data)
     mounts = ", ".join(f"`{m}`" for m in r["values"].get("io_mounts") or data.get("storage", {})) or "공유 스토리지"
     over = f"최근 {f['over']} 평균 " if "over" in f else ""
-    within = f"같은 {f['over']} 안에 " if "over" in f else ""
-    mean = f"({f['mean']} 평균)" if "mean" in f else ""
-    slow = f"**{f['slow']}**를 넘는" if "slow" in f else "느린"
-    head = (f"**I/O 점유율**은 한 사람의 모든 잡과 로그인 노드 프로세스가 {mounts} 디스크를 쓴 시간을 모든 사용자가 쓴 시간으로 나눈 값입니다. "
-            f"{over}I/O 점유율이 **{f['share']} 이상**이고, {within}{mounts} 읽기나 쓰기 응답 시간{mean}이 {slow} "
-            "컴퓨팅 노드가 1대 이상이면 **과다 점유**입니다.")
+    slow = f"**{f['slow']}**보다 느린" if "slow" in f else "느린"
+    head = (f"**I/O 점유율**은 {mounts} 디스크를 쓴 시간 가운데 내 잡과 로그인 노드 프로세스가 차지한 비율입니다. "
+            f"{over}점유율이 **{f['share']} 이상**이고 {mounts} 응답이 {slow} 컴퓨팅 노드가 있으면 **과다 점유**입니다.")
     if "cancel" not in f:
-        return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다. 잡을 자동으로 취소하지는 않습니다.\n"
-    spared = f"- I/O 점유율이 **{f['spared']}** 미만인 잡과 프로세스는 취소하지 않습니다.\n" if "spared" in f else ""
-    return (f"{head} 과다 점유 시간은 최근 **{f['window']}** 안에서 합산합니다.\n\n"
-            f"- 누적 **{f['notice']}**: DM으로 한 번 알려 드립니다. 내 점유율, 누적 시간, 자동 취소될 잡과 프로세스가 적힙니다.\n"
-            f"- 누적 **{f['cancel']}**: 내 잡과 로그인 노드 프로세스를 I/O 점유율이 큰 것부터, 내 점유율이 {f['share']} 미만이 될 때까지 자동으로 취소합니다.\n\n"
-            "자동 취소하지 않는 경우:\n\n"
-            "- 누적 시간이 찼어도 그 시점에 과다 점유가 아니면 취소하지 않습니다.\n"
-            f"- DM이 전달되고 **{f['lead']}**이 지나기 전에는 취소하지 않습니다.\n"
-            f"{spared}"
-            f"- 로그인 세션이 서 있는 프로세스는 종료하지 않습니다: {io_kept(r['values'])}.\n\n"
-            "로그인 노드 프로세스 하나하나의 I/O 점유율은 그 프로세스가 읽고 쓴 바이트로 나눈 추정값입니다.\n")
+        return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다.\n"
+    return (f"{head} 과다 점유 시간은 최근 **{f['window']}**을 합산합니다.\n\n"
+            f"- 누적 **{f['notice']}**: DM으로 알려 드립니다.\n"
+            f"- 누적 **{f['cancel']}**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 {f['share']} 미만이 될 때까지 자동으로 취소합니다. "
+            "로그인 셸과 `tmux`처럼 접속을 유지하는 프로세스는 제외합니다.\n")
 
 
 SSH_UNITS = {"second": "1초", "minute": "1분", "hour": "1시간"}
@@ -386,15 +367,14 @@ SSH_UNITS = {"second": "1초", "minute": "1분", "hour": "1시간"}
 
 def outbound_ssh_rule(data):
     """The limit on new SSH connections from the cluster to one outside address: the rate
-    and the burst the register gives, that the excess is refused and the person told."""
+    the register gives, that the excess is refused and the person told."""
     r = rule(data, "outbound-ssh")
     if not r["active"]:
         return "\n"
-    v = r["values"]
-    count_, _, unit = str(v["egress_policy_ssh_rate"]).partition("/")
-    told = f" 그 사용자에게 DM으로 알려 드립니다.{admins(r)}" if "notice" in r["action"] else ""
-    return (f"한 사람이 클러스터에서 밖의 같은 주소로 여는 새 SSH 접속이 **{SSH_UNITS[unit]}에 {count_}번**을 넘으면"
-            f"(짧은 순간에는 {v['egress_policy_ssh_burst']}번까지) 넘는 접속은 거부됩니다.{told}\n")
+    count_, _, unit = str(r["values"]["egress_policy_ssh_rate"]).partition("/")
+    then = "거부되고 DM으로 알려 드립니다" if "notice" in r["action"] else "거부됩니다"
+    return (f"한 사람이 클러스터에서 밖의 같은 주소로 새 SSH 접속을 **{SSH_UNITS[unit]}에 {count_}번** 넘게 열면, "
+            f"넘는 접속은 {then}.\n")
 
 
 def idle_criterion(data):
@@ -403,55 +383,44 @@ def idle_criterion(data):
     if not r["active"]:
         return "\n"
     level = r["values"].get("slurm_usage_report_idle_util_threshold", 0)
-    return f"GPU가 쉬었다는 것은 그 GPU의 사용률이 **{level:g}%{'' if level == 0 else ' 이하'}**였다는 뜻입니다.\n"
+    return f"GPU 사용률이 **{level:g}%{'' if level == 0 else ' 이하'}**이면 쓰지 않는 것으로 셉니다.\n"
 
 
-def _topic(text):
-    """TEXT with the topic particle its last syllable takes: 프로세스는, 잡은."""
-    last = text.rstrip("`")[-1:]
-    closed = "\uac00" <= last <= "\ud7a3" and (ord(last) - 0xAC00) % 28
-    return f"{text}{'은' if closed else '는'}"
+def _span(seconds):
+    return "하루" if seconds == 86400 else _hours(seconds / 3600)
 
 
-def admins(entry):
-    """What the administrators hear of the matter a person is told of, as the register
-    reads the alert rules: the person's own alert passed on (admins_after_seconds: at
-    once, or after it has stood that long), and the administrators' alerts with a
-    condition of their own (admins_alerts: what each is about, after how long, and what
-    it leaves to the person alone); that they hear nothing when the register gives
-    neither; nothing while the register does not say."""
-    if "admins_after_seconds" not in entry and "admins_alerts" not in entry:
-        return ""
-    out = []
-    after = entry.get("admins_after_seconds")
-    if after is not None:
-        out.append(f"알려 드린 뒤 {'하루' if after == 86400 else _hours(after / 3600)} 넘게 그대로이면 관리자에게도 알립니다."
-                   if after else "관리자에게도 함께 알립니다.")
-    for alert in entry.get("admins_alerts") or ():
-        span = alert.get("after_seconds") or 0
-        when = f"{_hours(span / 3600)} 넘게 이어지면" if span else "바로"
-        out.append(f"관리자에게는 {alert['about']}에 대해 {when} 알립니다.")
-        if alert.get("person_only"):
-            out.append(f"{_topic(alert['person_only'])} 본인에게만 알립니다.")
-    return " " + " ".join(out or ["관리자에게는 따로 알리지 않습니다."])
+def admins_after(entry):
+    """How many seconds after the person the administrators hear of the matter, as the
+    register reads the alert rules: the person's own alert passed on
+    (admins_after_seconds), or the administrators' own alert of it (admins_alerts, its
+    time against the person's); None when they hear nothing or the register does not say."""
+    if entry.get("admins_after_seconds") is not None:
+        return entry["admins_after_seconds"]
+    spans = [a.get("after_seconds") or 0 for a in entry.get("admins_alerts") or ()]
+    return max(min(spans) - (entry.get("after_seconds") or 0), 0) if spans else None
 
 
-def told_rule(rule_id, what, who):
+def told_rule(rule_id, forbidden, allowed):
     """A rule that tells the person (the register's person alerts), each part the
-    register's: whether WHAT is forbidden (forbids), from when WHO is told (after_seconds,
-    said with the span, or at once), how often again while it lasts (repeat_hours), when
-    the administrators hear (admins()), and that nothing is stopped by itself. Nothing while the cluster does not run the rule."""
+    register's: whether the thing is forbidden (forbids: the sentence FORBIDDEN or
+    ALLOWED), from when the person is told (after_seconds), and either the
+    administrators told later (admins_after) or how often the message comes again
+    (repeat_hours). Nothing while the cluster does not run the rule."""
 
     def sentence(data):
         r = rule(data, rule_id)
         if not r["active"]:
             return "\n"
-        law = f"{what} **금지**입니다." if r.get("forbids") else f"{what} 금지가 아니며, 사실만 알려 드립니다."
-        span = r.get("after_seconds") or 0
-        when = f"{_hours(span / 3600)} 넘게 이어지면" if span else "발견되면"
-        again = r.get("repeat_hours")
-        again = f" 계속되는 동안 {'하루' if again == 24 else _hours(again)}마다 다시 알려 드립니다." if again else ""
-        return f"{law} {when} {who} DM으로 알려 드립니다.{again}{admins(r)} 자동으로 종료하지는 않습니다.\n"
+        law = f"{forbidden} **금지**입니다." if r.get("forbids") else f"{allowed} 금지하지는 않지만,"
+        when = f"{_span(r['after_seconds'])} 넘게 이어지면 " if r.get("after_seconds") else ""
+        later, again = admins_after(r), r.get("repeat_hours")
+        if later:
+            return f"{law} {when}본인에게 DM으로 알리고, {_span(later)} 넘게 계속되면 관리자에게도 알립니다.\n"
+        who = "본인에게 DM으로" if later is None else "본인과 관리자에게"
+        if again:
+            return f"{law} {when}{who} 알리고, 계속되면 {_span(again * 3600)}마다 다시 알려 드립니다.\n"
+        return f"{law} {when}{who} 알려 드립니다.\n"
 
     return sentence
 
@@ -462,13 +431,15 @@ def told_rule(rule_id, what, who):
 RULE_SENTENCES = {
     "gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule, "queued-jobs": queued_rule,
     "io-heavy": io_rule, "outbound-ssh": outbound_ssh_rule,
-    "gpu-outside-job": told_rule("gpu-outside-job", "Slurm 잡 밖에서 GPU를 쓰는 프로세스는", "그 프로세스를 실행한 사용자에게"),
+    "gpu-outside-job": told_rule(
+        "gpu-outside-job", "Slurm 잡 밖에서 GPU를 쓰는 프로세스는", "Slurm 잡 밖에서 GPU를 쓰는 프로세스가"),
     "container-outside-slurm": told_rule(
-        "container-outside-slurm", "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
-    "container-login-node": told_rule(
-        "container-login-node", "로그인 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는", "그 컨테이너를 실행한 사용자에게"),
-    "tunnel": told_rule("tunnel", "터널 프로그램은", "그 프로그램을 실행한 사용자에게"),
-    "exposed-port": told_rule("exposed-port", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는", "그 프로그램을 실행한 사용자에게"),
+        "container-outside-slurm", "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는",
+        "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너가"),
+    "container-login-node": told_rule("container-login-node", "로그인 노드의 컨테이너는", "로그인 노드의 컨테이너는"),
+    "tunnel": told_rule("tunnel", "터널 프로그램은", "터널 프로그램은"),
+    "exposed-port": told_rule(
+        "exposed-port", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는"),
 }  # fmt: skip
 
 
@@ -590,8 +561,8 @@ def service(data, name):
             return "잡에 `--mail-type`을 적어도 알림은 보내지 않습니다.\n"
         mute = " 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다." if svc["bot"] else ""
         return ("잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 소유자에게 "
-                "Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 됩니다. 적더라도 "
-                f"받는 사람은 잡의 소유자입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다.{mute}\n")
+                "Slack DM으로 알려 드립니다. `--mail-user`는 필요 없습니다. "
+                f"짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다.{mute}\n")
     raise SystemExit(f"unknown generated block: service:{name}")
 
 
@@ -604,7 +575,7 @@ def shared_data(data):
 def sessions_rule(data):
     if data["policy"]["interactive_team_qos"]:
         return ("`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. "
-                "팀 QoS 없이 제출하면 `qos`로 내 QoS를 확인하라는 안내와 함께 거부됩니다.\n")
+                "팀 QoS 없이 제출하면 거부됩니다.\n")
     return "`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로 실행해 주세요.\n"
 
 
@@ -623,7 +594,7 @@ def login_limits(data):
     parts = login_parts(data)
     if not parts:
         return "로그인 노드에는 사용자별 자원 한도가 따로 걸려 있지 않습니다.\n"
-    return f"로그인 노드에는 한 사람당 {', '.join(parts)}까지 쓰실 수 있도록 제한이 걸려 있습니다.\n"
+    return f"로그인 노드에서는 한 사람이 {', '.join(parts)}까지 쓸 수 있습니다.\n"
 
 
 # The schedule's window whose work gives each login its own temporary folders
@@ -642,8 +613,7 @@ def login_private_dirs(data):
     span = data.get("windows", {}).get(PRIVATE_DIRS_WINDOW)
     start = f"**{moment(span['start'])}부터** " if span else ""
     names = ", ".join(f"`{d}`" for d in dirs)
-    return (f"{start}로그인 노드의 {names}는 사용자마다 따로 있습니다. 다른 사용자의 파일은 보이지 않고, "
-            "내 파일도 다른 사용자에게 보이지 않습니다.\n")
+    return (f"{start}로그인 노드의 {names}는 사용자마다 따로 있습니다. 서로의 파일은 보이지 않습니다.\n")
 
 
 def table(header, rows):
@@ -815,7 +785,7 @@ def threads_section(data):
             "- **계산 스레드**: 로그인 노드에서는 쓸 수 있는 CPU 수, 잡 안에서는 태스크 하나의 몫입니다. "
             "몫은 `--cpus-per-task`이고, 그것이 없으면 그 노드에서 받은 CPU를 태스크 수나 GPU 수로 나눈 값입니다.\n"
             "- **빌드 병렬 수**: 로그인 노드에서는 쓸 수 있는 CPU 수, 잡 안에서는 그 노드에서 잡이 받은 CPU 수입니다.\n\n"
-            "직접 정한 값이 있으면 클러스터는 바꾸지 않습니다. 명령줄의 `make -j`도 그대로 우선합니다. "
+            "직접 정한 값과 명령줄의 `make -j`가 우선합니다. "
             "줄이고 싶을 때만 직접 정하세요(예: `export OMP_NUM_THREADS=4`). 늘리면 받은 CPU를 넘겨 느려집니다.\n\n"
             + "\n".join(rows) + "\n")
 
@@ -825,7 +795,7 @@ def models(data):
     if not hub:
         return "공용 모델 캐시는 없습니다. 모델은 각자 `HF_HOME` 아래에 내려받습니다.\n"
     return (f"공용 모델 캐시는 `{hub['login']}`에 있고, 모든 로그인과 잡에서 `SHARED_HF_HUB_CACHE`가 그곳을 가리킵니다. "
-            "**읽기 전용**이라 여기에는 내려받을 수 없으니, 각자의 `HF_HUB_CACHE`로 바꾸지 말고 읽을 때 "
+            "**읽기 전용**이니 `HF_HUB_CACHE`는 그대로 두고, 읽을 때 "
             "이 경로를 직접 주세요: `from_pretrained(<모델>, cache_dir=os.environ[\"SHARED_HF_HUB_CACHE\"], "
             "local_files_only=True)`, 또는 `HF_HUB_OFFLINE=1 hf download <모델> --cache-dir \"$SHARED_HF_HUB_CACHE\"`가 "
             "출력하는 스냅샷 경로. 그 밖의 모델은 평소처럼 각자의 캐시(`HF_HOME` 아래)에 내려받고, 여럿이 쓸 모델은 "

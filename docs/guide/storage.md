@@ -16,7 +16,7 @@
 한 잡 동안만 쓰는 파일을 둡니다.
 
 <!-- BEGIN GENERATED: login:private_dirs -->
-**2026-12-09(수) 02:00부터** 로그인 노드의 `/tmp`, `/var/tmp`는 사용자마다 따로 있습니다. 다른 사용자의 파일은 보이지 않고, 내 파일도 다른 사용자에게 보이지 않습니다.
+**2026-12-09(수) 02:00부터** 로그인 노드의 `/tmp`, `/var/tmp`는 사용자마다 따로 있습니다. 서로의 파일은 보이지 않습니다.
 <!-- END GENERATED: login:private_dirs -->
 
 여러 사람이 함께 쓰는 데이터셋, 모델, 컨테이너 이미지는 <!-- BEGIN GENERATED: paths:shared_data -->`/home/shared/datasets`, `/home/shared/models`, `/home/shared/containers`<!-- END GENERATED: paths:shared_data -->에 있습니다(읽기 전용).
@@ -45,7 +45,7 @@ df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
 ## 공용 모델
 
 <!-- BEGIN GENERATED: models -->
-공용 모델 캐시는 `/home/shared/models/hub`에 있고, 모든 로그인과 잡에서 `SHARED_HF_HUB_CACHE`가 그곳을 가리킵니다. **읽기 전용**이라 여기에는 내려받을 수 없으니, 각자의 `HF_HUB_CACHE`로 바꾸지 말고 읽을 때 이 경로를 직접 주세요: `from_pretrained(<모델>, cache_dir=os.environ["SHARED_HF_HUB_CACHE"], local_files_only=True)`, 또는 `HF_HUB_OFFLINE=1 hf download <모델> --cache-dir "$SHARED_HF_HUB_CACHE"`가 출력하는 스냅샷 경로. 그 밖의 모델은 평소처럼 각자의 캐시(`HF_HOME` 아래)에 내려받고, 여럿이 쓸 모델은 관리자에게 요청하세요.
+공용 모델 캐시는 `/home/shared/models/hub`에 있고, 모든 로그인과 잡에서 `SHARED_HF_HUB_CACHE`가 그곳을 가리킵니다. **읽기 전용**이니 `HF_HUB_CACHE`는 그대로 두고, 읽을 때 이 경로를 직접 주세요: `from_pretrained(<모델>, cache_dir=os.environ["SHARED_HF_HUB_CACHE"], local_files_only=True)`, 또는 `HF_HUB_OFFLINE=1 hf download <모델> --cache-dir "$SHARED_HF_HUB_CACHE"`가 출력하는 스냅샷 경로. 그 밖의 모델은 평소처럼 각자의 캐시(`HF_HOME` 아래)에 내려받고, 여럿이 쓸 모델은 관리자에게 요청하세요.
 <!-- END GENERATED: models -->
 
 ## 공간별 용도
@@ -132,8 +132,7 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 - 사람마다 `/scratch/<아이디>`가 있습니다. 높은 대역폭이 필요한 실험 데이터를 두는 **빠른 NVMe** 공간입니다.
   작업 중인 파일은 `/scratch`, 오래 둘 파일은 `/home`에 두세요. `/scratch` 바로 아래에는 새 폴더를 만들 수 없으니
   `/scratch/<아이디>` 안을 이용해 주세요.
-- **<!-- BEGIN GENERATED: policy:stale_days -->60<!-- END GENERATED: policy:stale_days -->일 동안 아무도 읽거나 쓰지 않은 파일은 자동으로 정리됩니다.** 정리 대상이 되면 먼저 Slack DM으로 알려 드립니다.
-  그로부터 **<!-- BEGIN GENERATED: policy:grace_days -->14<!-- END GENERATED: policy:grace_days -->일 뒤**까지도 아무도 읽거나 쓰지 않은 파일만 지우고, 그 사이에 누군가 읽거나 쓴 파일은 남겨 둡니다.
+- <!-- BEGIN GENERATED: rule:scratch-purge -->**60일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 **14일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
 - 지워질 파일과 날짜는 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 언제든 확인할 수 있습니다. 같은 목록이
   `/scratch/<아이디>/.purge-list`에도 매일 갱신됩니다.
 - 정리를 피하려고 파일의 접근 시각만 한꺼번에 바꾸는 일(예: 모든 파일에 `touch`)은 금지합니다.

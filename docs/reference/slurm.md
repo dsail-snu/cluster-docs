@@ -187,7 +187,7 @@ QoS(Quality of Service)는 잡의 **우선순위, 한도, 선점 권한**을 정
 | **기본 QoS** | 모든 사용자 | `--qos` 를 생략하면 이것으로 제출됩니다. 남는 자원을 쓰는 대신 **선점될 수 있습니다**. 실행 시간 한도가 있습니다 |
 | **팀 QoS** | 팀마다 하나 | 우선순위가 높고, **팀 몫의 GPU 안에서** 기본 QoS 잡을 선점하고 먼저 실행됩니다 |
 
-이 밖에 운영자의 긴급 대응용 QoS가 있을 수 있습니다. 정확한 이름, 몫, 한도는 바뀔 수 있어 문서에 적지 않습니다. **`qos` 로 확인하세요.**
+이 밖에 운영자의 긴급 대응용 QoS가 있을 수 있습니다. 정확한 이름, 몫, 한도는 **`qos` 로 확인하세요.**
 
 ```bash
 qos                  # 제출 가능한 QoS 전체. 내 것 표시, 선점 관계와 팀 몫 포함
@@ -210,7 +210,7 @@ sbatch --qos=<팀 QoS> job.sbatch    # --qos 생략 시 기본 QoS
 
 ### 팀 몫: `QOSGrpGRES` 로 대기하는 이유
 
-팀 QoS에는 **팀 전체가 동시에 쓸 수 있는 GPU 수** 상한(`GrpTRES`)이 있습니다. 이 한도는 사람마다 따로 걸리지 않고, **그 QoS로 실행 중인 모든 잡의 GPU를 합친 수**에 걸립니다.
+팀 QoS에는 **팀 전체가 동시에 쓸 수 있는 GPU 수** 상한(`GrpTRES`)이 있습니다. **그 QoS로 실행 중인 모든 잡의 GPU를 합쳐서** 셉니다.
 
 그래서 클러스터에 GPU가 남아 있어도 내 잡이 `(QOSGrpGRES)` 사유로 대기할 수 있습니다. 팀 몫을 이미 팀원들이 쓰고 있다는 뜻입니다. `qos` 의 사용량 막대가 바로 이 숫자입니다.
 
@@ -240,7 +240,7 @@ scontrol show config | grep -i '^Priority'
 
 ### Backfill
 
-스케줄러는 **Backfill** 방식입니다. 앞에 선 잡이 자원을 기다리는 동안, 스케줄러는 지금 빈 자원에 들어가는 작은 잡이나 짧은 잡을 먼저 실행합니다. 단, 앞 잡의 시작이 늦어지지 않을 때만 그렇게 합니다.
+스케줄러는 **Backfill** 방식입니다. 앞에 선 잡이 자원을 기다리는 동안, 그 잡의 시작을 늦추지 않는 작은 잡이나 짧은 잡을 먼저 실행합니다.
 **`--time` 을 현실적으로 짧게 적으면 backfill로 더 빨리 시작**될 수 있습니다.
 
 ### 내 위치 확인
@@ -271,11 +271,11 @@ sreport cluster AccountUtilizationByUser start=<YYYY-MM-DD> -t hours
 - 같은 등급끼리는 서로 선점하지 않습니다.
 - 운영자 긴급 QoS가 있다면 그것이 나머지를 선점할 수 있습니다.
 
-Slurm은 "이 QoS가 무엇을 선점하는지"만 기록하고, "무엇에 선점당하는지"는 보여 주지 않습니다. **`qos` 는 두 방향(`PREEMPTS`, `PREEMPTED BY`)을 모두 정리해 보여 줍니다.** 실제 관계는 항상 `qos` 로 확인하세요.
+QoS마다 무엇을 선점하고(`PREEMPTS`) 무엇에 선점되는지(`PREEMPTED BY`)는 **`qos` 로 확인하세요.**
 
 ### 선점되면 일어나는 일
 
-1. 잡의 모든 프로세스에 곧바로 **SIGTERM** 이 옵니다. 최소 실행 시간을 보장하지 않으므로 막 시작한 잡도 선점될 수 있습니다.
+1. 잡의 모든 프로세스에 곧바로 **SIGTERM** 이 옵니다. 막 시작한 잡도 선점될 수 있습니다.
 2. 유예 시간(`GraceTime`) 동안 잡은 계속 실행될 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
 3. 유예가 끝나면 Slurm이 잡을 끝내고, 그래도 남은 프로세스는 `KillWait` 뒤 **SIGKILL** 로 종료됩니다. 선점부터 SIGKILL까지 최대 <!-- BEGIN GENERATED: slurm:sigkill_after_seconds -->240<!-- END GENERATED: slurm:sigkill_after_seconds -->초입니다.
 4. 배치 잡은 **requeue** 됩니다. 큐로 돌아가 다시 실행되고, 체크포인트가 있으면 거기서 이어 갑니다.
@@ -290,7 +290,6 @@ trap 'touch /scratch/$USER/ckpt.request' TERM
 
 !!! warning "`--signal` 은 선점에는 오지 않습니다"
     `--signal=B:USR1@120` 같은 옵션은 잡의 **시간 제한**을 기준으로 발동합니다. 선점된 잡은 시간 제한에 도달하지 않으므로 이 시그널을 받지 못합니다.
-    (클러스터가 `PreemptParameters=send_user_signal` 을 켜 둔 경우는 예외입니다.)
     시간 제한에는 `--signal` 로, 선점에는 `TERM` 트랩으로 대비합니다. 둘 다 대비하려면 `trap <명령> USR1 TERM` 을 쓰세요.
 
 트랩은 마지막 순간을 쓰는 수단일 뿐입니다. **체크포인트를 주기적으로 남기고, 재시작하면 이어서 실행되도록** 짜는 것이 근본 대책입니다. -> [스토리지 가이드](../guide/storage.md), [잡 레시피](../guide/job-recipes.md)
@@ -315,7 +314,7 @@ trap 'touch /scratch/$USER/ckpt.request' TERM
 | `--gres=gpu:<GPU 타입>:N` (또는 `--gpus=<GPU 타입>:N`) | 그 GPU 타입의 **풀**(그 타입 GPU가 있는 노드 전체)로 제출. Slurm이 가장 먼저 시작할 수 있는 노드를 고릅니다 |
 | GPU를 요청했는데 **타입 미지정** | 기본 타입으로 보정되고 안내 메시지가 나옵니다. 규정상 **항상 타입을 적으세요** |
 | GPU 잡이 `--partition` 을 직접 지정 | **무시**하고 그 GPU 타입의 풀로 보냅니다 |
-| `srun`, `salloc` 으로 여는 **GPU 세션** | <!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. 팀 QoS 없이 제출하면 `qos`로 내 QoS를 확인하라는 안내와 함께 거부됩니다.<!-- END GENERATED: rule:sessions --> |
+| `srun`, `salloc` 으로 여는 **GPU 세션** | <!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. 팀 QoS 없이 제출하면 거부됩니다.<!-- END GENERATED: rule:sessions --> |
 | **GPU 미요청 (CPU 전용 잡)** | CPU 잡이 쓸 수 있는 노드 전체로 제출. GPU 잡 몫의 코어는 따로 보호됩니다 |
 
 - 한 GPU 타입이 여러 파티션에 나뉘어 있어도 하나의 풀처럼 동작합니다. 한쪽 파티션이 꽉 차면 잡은 다른 쪽의 빈 노드로 갑니다.
@@ -343,10 +342,7 @@ scontrol show job <JOBID> | grep -i tres
 | `--ntasks-per-gpu` | 1만 허용 |
 | 노드당 GPU 수 (`--gres`, `--gpus`, `-N`과 함께) | **<!-- BEGIN GENERATED: policy:gpus_per_node -->1, 2, 4, 8<!-- END GENERATED: policy:gpus_per_node -->**만 허용. 다른 수는 거부되고, 메시지에 허용되는 수가 나옵니다 |
 
-!!! info "메모리만 거부하는 이유"
-    제출 규칙은 사용자가 적은 메모리 값을 지워 "지정 안 함"으로 되돌릴 수 없습니다. 되돌리면 `--mem=0`, 즉 노드 메모리 전부가 되기 때문입니다. 그래서 값을 지우는 대신 제출을 거부합니다.
-
-제출한 뒤 `scontrol update` 로 바꿀 때도 같은 규칙이 적용됩니다. GPU 잡의 파티션은 다시 그 타입의 풀 전체로 넓혀집니다. CPU를 바꾸면 무시되고, 메모리나 태스크 수를 바꾸면 거부됩니다. CPU 잡에 나중에 GPU를 더할 수도 없으니, GPU가 필요하면 잡을 새로 제출하세요.
+제출한 뒤 `scontrol update` 로 바꿀 때도 같은 규칙이 적용됩니다. 파티션과 CPU를 바꾸면 무시되고, 메모리나 태스크 수를 바꾸면 거부됩니다. CPU 잡에 GPU가 필요해지면 잡을 새로 제출하세요.
 
 **CPU 전용 잡**은 이 규칙과 무관하게 CPU와 메모리를 자유롭게 지정합니다. 파티션은 적지 않습니다.
 
@@ -409,7 +405,7 @@ sacctmgr show qos format=Name,Priority,Flags,MaxWall,MaxTRESPU%30,GrpTRES%30
 --container-image=  --container-mounts=  --container-workdir=
 ```
 
-잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 소유자에게 Slack DM으로 알려 드립니다. 메일은 보내지 않으니 `--mail-user`는 적지 않으셔도 됩니다. 적더라도 받는 사람은 잡의 소유자입니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
+잡 알림: <!-- BEGIN GENERATED: service:job_notices -->잡에 `--mail-type=END,FAIL`(또는 `BEGIN`, `ALL` 등)을 적으면 그 일이 생길 때 잡의 소유자에게 Slack DM으로 알려 드립니다. `--mail-user`는 필요 없습니다. 짧은 사이에 생긴 알림은 한 메시지로 모아 드립니다. 받지 않으려면 봇의 홈 탭에서 끄실 수 있습니다.<!-- END GENERATED: service:job_notices -->
 
 `--time` 이 파티션 상한보다 길면 제출은 되지만 `PartitionTimeLimit` 사유로 시작하지 못하고 계속 대기합니다. 상한은 `qos` 와 `scontrol show partition` 으로 확인하세요.
 컨테이너 옵션은 [컨테이너 가이드](../guide/containers.md)를 보세요.

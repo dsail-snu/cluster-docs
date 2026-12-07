@@ -64,20 +64,22 @@ class Blocks(unittest.TestCase):
     def test_the_idle_rule_says_whether_a_cancel_is_active(self):
         on = self.ruled("gpu-idle")
         off = self.ruled("gpu-idle", slurm_usage_report_cancel_after_hours=0)
-        self.assertIn("할당받은 GPU를 **6시간** 동안 쓰지 않은 잡은 자동으로 취소", site_blocks.idle_rule(on))
-        self.assertIn("**2시간 넘게**", site_blocks.idle_rule(on).replace(" 쓰지 않으면", ""))
-        self.assertIn("**1시간 전**", site_blocks.idle_rule(on))
-        self.assertIn("GPU 유휴 잡을 자동으로 취소하지는 않습니다", site_blocks.idle_rule(off))
+        self.assertEqual(site_blocks.idle_rule(on), "잡이 할당받은 GPU를 **모두 쓰지 않으면** **2시간**부터 알려 드리고, "
+                         "**6시간째에 자동으로 취소**합니다. 한 장이라도 쓰면 시간은 처음부터 다시 셉니다.\n")  # fmt: skip
+        self.assertIn("**2시간**부터 알려 드립니다.", site_blocks.idle_rule(off))
+        self.assertNotIn("취소", site_blocks.idle_rule(off))
+        hourly = dict(on, rules=[dict(r, repeat_hours=1.0) for r in on["rules"]])
+        self.assertIn("**2시간**부터 1시간마다 알려 드리고", site_blocks.idle_rule(hourly))
 
     def test_the_idle_rule_claims_no_channel_and_follows_the_register(self):
         """How the owner of a job leaving its GPUs idle is told is the cluster's (a DM); the
         rule never names one. A register whose action holds no notice says the report only
         lists the job, and a rule the cluster does not run says so."""
         told = site_blocks.idle_rule(self.ruled("gpu-idle"))
-        self.assertIn("쓰지 않으면** 알려 드립니다.", told)
+        self.assertIn("알려 드리고", told)
         self.assertNotIn("DM", told)
         self.assertNotIn("멘션", told)
-        self.assertIn("리포트에 표시됩니다", site_blocks.idle_rule(self.ruled("gpu-idle", action="cancel")))
+        self.assertIn("리포트에 표시되고", site_blocks.idle_rule(self.ruled("gpu-idle", action="cancel")))
         self.assertIn("알리거나 취소하지 않습니다", site_blocks.idle_rule(self.ruled("gpu-idle", active=False)))
 
     def test_a_rule_is_stated_from_the_registers_values(self):
@@ -92,10 +94,10 @@ class Blocks(unittest.TestCase):
         self.assertIn("**10분 동안 새 SSH 접속을 100번**", ssh)
         self.assertIn("**10분 동안 차단**", ssh)
         self.assertIn("최대 60분", ssh)
-        self.assertIn("차단 기준의 90%", ssh)
+        self.assertIn("90번이 되면 DM으로 미리", ssh)
         warn = site_blocks.body(self.ruled("ssh-rate", ssh_rate_mode="warn"), "rule:ssh-rate")
         self.assertNotIn("차단", warn, "a rule that only counts refuses nothing")
-        self.assertIn("제한하지는 않습니다", site_blocks.body(self.ruled("ssh-rate", active=False), "rule:ssh-rate"))
+        self.assertIn("한도는 없습니다", site_blocks.body(self.ruled("ssh-rate", active=False), "rule:ssh-rate"))
         capped = dict(DATA, policy=dict(DATA["policy"], max_submit_jobs=500))
         self.assertIn("**500개**", site_blocks.body(capped, "rule:queued-jobs"))
         self.assertIn("한도는 없습니다", site_blocks.body(DATA, "rule:queued-jobs"))
@@ -106,45 +108,41 @@ class Blocks(unittest.TestCase):
     def test_the_io_rule_counts_added_up_time_and_cancels_only_where_the_cluster_does(self):
         """Owner 2026-12-04: one DM at the warning step, then the cancel; the figures are the
         register's, so a notice and the rules page cannot state two rules. Owner 2026-12-05:
-        the notice says the rule in few words (과다 점유, the time added up), and the rules
-        page alone the three cases nothing is cancelled."""
+        the notice says the rule in few words (과다 점유, the time added up);
+        owner 2026-12-07: so does the rules page, with no list of the cases nothing is
+        cancelled."""
         on = site_blocks.body(DATA, "rule:io-heavy")
-        for part in ("`/home` 디스크를 쓴 시간", "최근 15분 평균 I/O 점유율이 **25% 이상**", "같은 15분 안에",
-                     "응답 시간(5분 평균)이 **0.1초**를 넘는 컴퓨팅 노드가 1대 이상이면 **과다 점유**",
-                     "로그인 셸, `tmux`나 `screen` 창의 셸)와 `sshd`, `tmux: server`.", "읽고 쓴 바이트로 나눈 추정값",
-                     "최근 **3시간** 안에서 합산", "누적 **30분**: DM으로 한 번", "누적 **1시간**: 내 잡과 로그인 노드 프로세스를",
-                     "그 시점에 과다 점유가 아니면", "DM이 전달되고 **30분**이 지나기 전", "**5%** 미만인 잡과 프로세스"):  # fmt: skip
+        for part in ("`/home` 디스크를 쓴 시간 가운데", "최근 15분 평균 점유율이 **25% 이상**",
+                     "응답이 **0.1초**보다 느린 컴퓨팅 노드가 있으면 **과다 점유**", "최근 **3시간**을 합산",
+                     "누적 **30분**: DM으로", "누적 **1시간**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 25% 미만",
+                     "로그인 셸과 `tmux`처럼"):  # fmt: skip
             self.assertIn(part, on)
         figures = ("share", "over", "slow", "mean", "spared", "window", "notice", "cancel", "lead")
         self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in figures],
                          ["25%\n", "15분\n", "0.1초\n", "5분\n", "5%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
         off = self.ruled("io-heavy", slurm_usage_report_io_cancel_after_hours=0)
         self.assertIn("과다 점유가 **15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
-        self.assertIn("자동으로 취소하지는 않습니다", site_blocks.body(off, "rule:io-heavy"))
+        self.assertNotIn("취소", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("누적", site_blocks.body(off, "rule:io-heavy"))
         with self.assertRaises(SystemExit):
             site_blocks.body(off, "rule:io-heavy:cancel")
-        self.assertIn("알리거나 제한하지는 않습니다", site_blocks.body(self.ruled("io-heavy", active=False), "rule:io-heavy"))
+        self.assertIn("알리거나 제한하지 않습니다", site_blocks.body(self.ruled("io-heavy", active=False), "rule:io-heavy"))
         bare = self.ruled("io-heavy", io_mounts=[], io_slow_seconds={}, io_cancel_spared_share=0, io_over_minutes=0, io_slow_minutes=0)
         text = site_blocks.body(dict(bare, storage={}), "rule:io-heavy")
         self.assertIn("공유 스토리지 디스크를", text, "no measured filesystem named")
-        self.assertIn("응답 시간이 느린 컴퓨팅 노드", text, "no figure the register does not give")
+        self.assertIn("응답이 느린 컴퓨팅 노드", text, "no figure the register does not give")
         self.assertNotIn("평균", text)
-        unnamed = site_blocks.body(self.ruled("io-heavy", io_kept_processes=[]), "rule:io-heavy")
-        self.assertIn("창의 셸).", unnamed, "no name the register does not give")
-        self.assertNotIn("미만인 잡과 프로세스", text)
 
-    def test_a_rule_that_tells_says_whether_it_forbids_and_that_nothing_is_stopped(self):
+    def test_a_rule_that_tells_says_whether_it_forbids_who_is_told_and_when(self):
         """Owner 2026-12-05: what is forbidden and what is only told is the register's
         (forbids), with from when the person is told and how often again."""
         told = self.ruled("tunnel")
         told["rules"] = [dict(r, after_seconds=300, repeat_hours=1.0, forbids=False) if r["id"] == "tunnel" else r for r in told["rules"]]
         text = site_blocks.body(told, "rule:tunnel")
-        self.assertEqual(text, "터널 프로그램은 금지가 아니며, 사실만 알려 드립니다. 5분 넘게 이어지면 그 프로그램을 실행한 사용자에게 "
-                               "DM으로 알려 드립니다. 계속되는 동안 1시간마다 다시 알려 드립니다. 자동으로 종료하지는 않습니다.\n")
+        self.assertEqual(text, "터널 프로그램은 금지하지는 않지만, 5분 넘게 이어지면 본인에게 DM으로 알리고, 계속되면 1시간마다 다시 알려 드립니다.\n")
         barred = dict(DATA, rules=[dict(r, forbids=True, repeat_hours=24.0) if r["id"] == "gpu-outside-job" else r for r in DATA["rules"]])
         text = site_blocks.body(barred, "rule:gpu-outside-job")
-        self.assertIn("프로세스는 **금지**입니다. 발견되면 그 프로세스를 실행한 사용자에게 DM으로 알려 드립니다. 계속되는 동안 하루마다", text)
+        self.assertIn("프로세스는 **금지**입니다. 본인에게 DM으로 알리고, 계속되면 하루마다 다시", text)
         self.assertEqual(site_blocks.body(barred, "rule:gpu-outside-job:forbids"), "금지\n")
         self.assertEqual(site_blocks.body(DATA, "rule:tunnel:forbids"), "\n")
         # What the administrators hear is the register's too, and unsaid while it does not say.
@@ -154,23 +152,20 @@ class Blocks(unittest.TestCase):
             data = dict(DATA, rules=[dict(r, **said) if r["id"] == "tunnel" else r for r in DATA["rules"]])
             return site_blocks.body(data, "rule:tunnel")
 
-        self.assertIn("드립니다. 관리자에게도 함께 알립니다. 자동으로", heard(admins_after_seconds=0, admins_alerts=[]))
-        self.assertIn("알려 드린 뒤 하루 넘게 그대로이면 관리자에게도 알립니다.", heard(admins_after_seconds=86400, admins_alerts=[]))
-        self.assertIn("관리자에게는 따로 알리지 않습니다.", heard(admins_after_seconds=None, admins_alerts=[]))
-        own = [{"alert": "A", "about": "잡 없이 사용 중인 GPU", "after_seconds": 900, "person_only": "메모리만 잡고 있는 프로세스"},
-               {"alert": "B", "about": "접속을 거부한 노드", "after_seconds": 0, "person_only": None}]
-        said = heard(admins_after_seconds=None, admins_alerts=own)
-        self.assertIn("관리자에게는 잡 없이 사용 중인 GPU에 대해 15분 넘게 이어지면 알립니다. 메모리만 잡고 있는 프로세스는 본인에게만 알립니다. "
-                      "관리자에게는 접속을 거부한 노드에 대해 바로 알립니다. 자동으로", said)
-        self.assertNotIn("따로 알리지", said)
-        self.assertEqual(site_blocks._topic("실행 중인 잡"), "실행 중인 잡은")
+        self.assertIn("않지만, 본인과 관리자에게 알려 드립니다.", heard(admins_after_seconds=0, admins_alerts=[]))
+        self.assertIn("본인과 관리자에게 알리고, 계속되면 1시간마다 다시", heard(admins_after_seconds=0, repeat_hours=1.0))
+        self.assertIn("본인에게 DM으로 알리고, 하루 넘게 계속되면 관리자에게도 알립니다.", heard(admins_after_seconds=86400, repeat_hours=24.0))
+        self.assertNotIn("관리자", heard(admins_after_seconds=None, admins_alerts=[]))
+        # The administrators' own alert counts by its time against the person's.
+        own = [{"alert": "A", "after_seconds": 900}]
+        self.assertIn("15분 넘게 이어지면 본인과 관리자에게", heard(admins_after_seconds=None, admins_alerts=own, after_seconds=900))
+        self.assertIn("10분 넘게 계속되면 관리자에게도", heard(admins_after_seconds=None, admins_alerts=own, after_seconds=300))
         for rule_id in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node"):
-            self.assertIn("자동으로 종료하지는 않습니다.", site_blocks.body(DATA, f"rule:{rule_id}"))
             self.assertEqual(site_blocks.body(self.ruled(rule_id, active=False), f"rule:{rule_id}"), "\n")
 
     def test_outbound_ssh_says_the_rate_the_register_gives(self):
         text = site_blocks.body(DATA, "rule:outbound-ssh")
-        self.assertIn("**1분에 20번**을 넘으면(짧은 순간에는 30번까지) 넘는 접속은 거부됩니다. 그 사용자에게 DM", text)
+        self.assertIn("**1분에 20번** 넘게 열면, 넘는 접속은 거부되고 DM으로 알려 드립니다.", text)
         hourly = self.ruled("outbound-ssh", egress_policy_ssh_rate="100/hour")
         self.assertIn("**1시간에 100번**", site_blocks.body(hourly, "rule:outbound-ssh"))
         self.assertEqual(site_blocks.body(self.ruled("outbound-ssh", active=False), "rule:outbound-ssh"), "\n")
@@ -194,8 +189,8 @@ class Blocks(unittest.TestCase):
         self.assertEqual(site_blocks.body(dict(DATA, login={}), "login:private_dirs"), "\n")
 
     def test_what_counts_as_an_idle_gpu_is_the_registers(self):
-        self.assertIn("사용률이 **0%**였다는", site_blocks.body(self.ruled("gpu-idle", slurm_usage_report_idle_util_threshold=0), "rule:gpu-idle:criterion"))
-        self.assertIn("**5% 이하**였다는", site_blocks.body(self.ruled("gpu-idle", slurm_usage_report_idle_util_threshold=5), "rule:gpu-idle:criterion"))
+        self.assertIn("사용률이 **0%**이면", site_blocks.body(self.ruled("gpu-idle", slurm_usage_report_idle_util_threshold=0), "rule:gpu-idle:criterion"))
+        self.assertIn("**5% 이하**이면", site_blocks.body(self.ruled("gpu-idle", slurm_usage_report_idle_util_threshold=5), "rule:gpu-idle:criterion"))
 
     def test_a_notice_lists_a_rule_by_its_figures(self):
         """Owner 2026-12-05: a notice's lead is noun phrases, so it takes a rule's figures,
@@ -352,7 +347,7 @@ class Blocks(unittest.TestCase):
     def test_the_login_limits_as_a_sentence(self):
         data = dict(DATA, login={"cpus": 8, "memory_gib": 64, "tasks": 4096})
         self.assertEqual(site_blocks.login_limits(data),
-                         "로그인 노드에는 한 사람당 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓰실 수 있도록 제한이 걸려 있습니다.\n")
+                         "로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.\n")
         self.assertIn("걸려 있지 않습니다", site_blocks.login_limits(dict(DATA, login={})))
 
     def test_the_shared_model_cache_is_read_by_name_never_as_hf_hub_cache(self):

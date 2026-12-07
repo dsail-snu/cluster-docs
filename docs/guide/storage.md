@@ -133,9 +133,10 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
   작업 중인 파일은 `/scratch`, 오래 둘 파일은 `/home`에 두세요. `/scratch` 바로 아래에는 새 폴더를 만들 수 없으니
   `/scratch/<아이디>` 안을 이용해 주세요.
 - <!-- BEGIN GENERATED: rule:scratch-purge -->**60일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 **14일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
+- 정리는 폴더 단위로 판단합니다. 안의 모든 것이 쓰이지 않은 폴더는 통째로 하나의 정리 대상이 되고, 무엇이라도 쓰이는 폴더는 지우지 않습니다.
+  Git 저장소(`.git`), Python 환경(`pyvenv.cfg`, `conda-meta`), 색인이 있는 데이터셋처럼 표시 파일이 있는 폴더는 일부라도 쓰이는 동안 그 안의 어떤 것도 지우지 않습니다.
 - 지워질 파일과 날짜는 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 언제든 확인할 수 있습니다. 같은 목록이
   `/scratch/<아이디>/.purge-list`에도 매일 갱신됩니다.
-- 정리를 피하려고 파일의 접근 시각만 한꺼번에 바꾸는 일(예: 모든 파일에 `touch`)은 금지합니다.
 - **다 쓴 중간 산출물과 오래된 체크포인트는 정리**해 주세요. 모두의 공용 작업 공간입니다.
 
 ## 더 읽기

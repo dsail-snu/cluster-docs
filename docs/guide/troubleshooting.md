@@ -129,6 +129,20 @@ qos                                                     # 무엇이 내 QoS를 �
   `--signal`로 정한 신호는 시간 제한이 다가올 때만 오고, 선점될 때는 오지 않습니다. -> [선점](../reference/slurm.md#선점), [체크포인트](storage.md#체크포인트-선점-대비)
 - 인터랙티브 잡(`srun --pty`)은 다시 큐로 돌아가지 않고 **그냥 취소**됩니다.
 
+### `Disk quota exceeded` 오류가 나요
+
+그 공간의 디스크 한도(용량이나 파일 수)에 도달했습니다. Python에서는 `OSError: [Errno 122] Disk quota exceeded`로 나옵니다.
+어느 공간에 얼마나 쓰는지와 정리 후보 폴더는 `usage disk`로 봅니다. 사용량이 한도 아래로 내려가면 바로 다시 쓸 수 있습니다.
+-> [디스크 한도](../policy/rules.md#disk)
+
+### 프로그램이 비정상 종료됐을 때 코어 덤프
+
+모든 노드에서 비정상 종료된 프로세스는 systemd-coredump가 받습니다. 프로세스, 사용자, 신호는 그 노드의 로그에 남습니다.
+코어 파일은 그 프로세스의 코어 크기 한도(`ulimit -c`)가 허용할 때만 저장되고, 기본 한도는 0이라 저장되지 않습니다.
+잡에서 코어 파일을 남기려면 잡 스크립트 안에서 `ulimit -c unlimited`를 실행합니다.
+저장된 코어 파일은 그 노드에 최대 2주 동안 남습니다. 내 코어 파일은 `coredumpctl list`로 보고, 가장 최근 것을 `coredumpctl dump -o core`로 꺼냅니다.
+컴퓨팅 노드의 코어 파일은 그 노드에서 실행 중인 내 잡 안에서 봅니다(`srun --jobid=<JOBID> --overlap --pty bash -i`).
+
 ### `module: command not found`, 또는 원하는 CUDA 버전이 없어요
 
 `module avail cuda`로 올라와 있는 버전을 확인하세요. 원하는 버전이 없으면 CUDA가 들어 있는 컨테이너를 쓰거나

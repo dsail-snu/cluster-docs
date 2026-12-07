@@ -76,6 +76,9 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 - 일정 기간 안에 **비밀번호를 여러 번 틀리면 접속 IP가 차단**됩니다. 차단 기준은 공개하지 않습니다.
 - 차단되었다면 <!-- BEGIN GENERATED: bot:unban -->`/cluster unban`으로 해제를 신청해 주세요.<!-- END GENERATED: bot:unban --> -> [도움 받기](../help.md)
+- 웹 포털에서 비밀번호를 여러 번 틀려도 SSH와 같은 기준으로 접속 IP가 차단됩니다. 똑같이 <!-- BEGIN GENERATED: bot:unban -->`/cluster unban`으로 해제를 신청해 주세요.<!-- END GENERATED: bot:unban -->
+- 클러스터 계정의 새 비밀번호는 **8자 이상**이어야 합니다.
+- 비밀번호를 **연달아 10번** 틀리면 그 계정의 비밀번호 로그인이 **15분 동안 잠깁니다**. 잠긴 동안에는 맞는 비밀번호로도 로그인할 수 없고, 15분이 지나면 풀립니다. SSH 키 로그인은 잠기지 않습니다.
 - **반드시 SSH 키를 등록**해 비밀번호 없이 접속하세요. -> [SSH 키 등록 방법](../start/connect.md)
 - 접속 주소와 포트는 계정을 발급할 때 관리자가 알려 줍니다 (`<로그인 주소>`, `<SSH 포트>`).
 

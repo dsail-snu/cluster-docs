@@ -66,7 +66,7 @@ class RetiredCommands(unittest.TestCase):
 
 # A rule told by what does not happen (owner 2026-12-07: "누적 1시간째에 취소한다" says it):
 # "종료하지는 않습니다", a list headed "취소하지 않는 경우:", "금지가 아니며, 사실만".
-INDIRECT = re.compile(r"지는 않습니다|지 않는 경우:|사실만 알려")
+INDIRECT = re.compile(r"지는 않습니다|지 않는 경우:|사실만 알려|금지하지는")
 
 
 class Direct(unittest.TestCase):
@@ -81,7 +81,8 @@ class Direct(unittest.TestCase):
         self.assertEqual(found, [])
 
     def test_the_check_catches_the_sentences_it_was_written_for(self):
-        for old in ("자동으로 종료하지는 않습니다.", "자동 취소하지 않는 경우:", "금지가 아니며, 사실만 알려 드립니다."):
+        for old in ("자동으로 종료하지는 않습니다.", "자동 취소하지 않는 경우:", "금지가 아니며, 사실만 알려 드립니다.",
+                    "금지하지는 않지만, 5분 넘게"):
             self.assertTrue(INDIRECT.search(old), old)
         self.assertIsNone(INDIRECT.search("다시 실행되지 않습니다."))
 

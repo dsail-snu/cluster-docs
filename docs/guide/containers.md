@@ -145,6 +145,21 @@ srun --cpus-per-task=4 --time=01:00:00 \
 # 셸 안에서 pip install 등을 마치고 exit 하면 파일로 저장됩니다
 ```
 
+### 방법 3: Podman으로 이미지 빌드 { #podman-build }
+
+Dockerfile로 이미지를 직접 만들 때 씁니다. CPU 전용 잡 안에서 빌드하고 `.sqsh` 파일로 바꿉니다.
+
+```bash
+srun --cpus-per-task=8 --time=01:00:00 --pty bash -i
+
+cd ~/myimage                        # Dockerfile이 있는 디렉터리
+podman build -t localhost/myimage:1 .
+mkdir -p ~/images
+enroot import -o ~/images/myimage.sqsh podman://localhost/myimage:1
+podman container prune -f           # import가 남긴 멈춘 컨테이너 정리
+exit
+```
+
 ### 노드 로컬 캐시
 
 Enroot는 이미지를 풀어 놓는 런타임, 캐시, 데이터 경로를 공유 스토리지(NFS)가 아니라 **각 노드의 로컬 디스크**에

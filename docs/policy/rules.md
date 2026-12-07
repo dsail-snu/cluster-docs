@@ -25,6 +25,10 @@
 <!-- END GENERATED: rule:queued-jobs -->
 앞의 잡이 끝나거나 필요 없는 잡을 취소하면 다시 제출할 수 있습니다. 내 잡 수와 남은 수는 <!-- BEGIN GENERATED: rule:queued-jobs:check -->`usage submit`<!-- END GENERATED: rule:queued-jobs:check -->으로 봅니다.
 
+### 노드당 GPU 수 { #gpu-per-node }
+
+잡 하나가 한 노드에서 쓰는 GPU 수는 <!-- BEGIN GENERATED: policy:gpus_per_node -->1, 2, 4, 8<!-- END GENERATED: policy:gpus_per_node --> 중 하나여야 합니다.
+
 !!! tip "QoS가 무엇인지, 내 팀 QoS가 무엇인지 모르겠다면"
     `qos` 를 실행하세요. 쓸 수 있는 QoS, 선점 관계(무엇을 선점하고 무엇에 선점당하는지), 팀 몫 사용량이 한 번에 나옵니다.
     배경 설명은 [Slurm 레퍼런스: QoS](../reference/slurm.md#qos)를 보세요.
@@ -97,16 +101,14 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 내 PC에서 클러스터의 서비스에 접속할 때는 클러스터 밖의 서비스로 통로를 여는 터널 프로그램 대신 SSH 포트 포워딩을 쓰세요. -> [잡 레시피](../guide/job-recipes.md)
 
 <!-- BEGIN GENERATED: rule:tunnel -->
-터널 프로그램은 금지하지는 않지만, 5분 넘게 이어지면 본인과 관리자에게 알리고, 계속되면 1시간마다 다시 알려 드립니다.
+cloudflared, ngrok, VS Code Tunnel 같은 터널 프로그램은 **금지**이며 차단됩니다. 실행하면 본인과 관리자에게 알립니다. Tailscale은 사용할 수 있습니다.
 <!-- END GENERATED: rule:tunnel -->
 
-### 외부 공개 포트 { #exposed-port }
+### 외부 접속 { #exposed-port }
 
-노트북이나 추론 서버는 다른 컴퓨터에서 접속할 수 있는 주소가 아니라 `127.0.0.1`에서만 열고, 내 PC에서는 SSH 포트 포워딩으로 접속하세요.
-
-<!-- BEGIN GENERATED: rule:exposed-port -->
-다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는 금지하지는 않지만, 30분 넘게 이어지면 본인과 관리자에게 알리고, 계속되면 1시간마다 다시 알려 드립니다.
-<!-- END GENERATED: rule:exposed-port -->
+<!-- BEGIN GENERATED: policy:ports -->
+클러스터에서 연 포트는 외부에서 접속할 수 없습니다. 노트북이나 추론 서버에는 **SSH 포트 포워딩**으로 접속하세요. 혼자 쓰는 서버는 `127.0.0.1`로 여세요. 다른 주소로 열면 클러스터의 다른 사용자가 접속할 수 있습니다.
+<!-- END GENERATED: policy:ports -->
 
 ## 로그인 노드 한도 { #login }
 
@@ -114,7 +116,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 - VSCode 접속, 코드 편집, 가벼운 작업에는 지장이 없는 수준입니다.
 - **무거운 연산은 반드시 Slurm으로 컴퓨팅 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
-- 원격 편집은 **VSCode Remote-SSH**를 쓰세요. VSCode Tunnel은 로그인 노드의 CPU를 많이 차지합니다.
+- 원격 편집은 **VSCode Remote-SSH**를 쓰세요. VS Code Tunnel은 [터널 프로그램](#tunnel)이라 금지입니다.
 
 <!-- BEGIN GENERATED: login:private_dirs -->
 **2026-12-09(수) 02:00부터** 로그인 노드의 `/tmp`, `/var/tmp`는 사용자마다 따로 있습니다. 서로의 파일은 보이지 않습니다.
@@ -166,19 +168,13 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 ### <!-- BEGIN GENERATED: rule:container-outside-slurm:title -->컴퓨팅 노드의 Slurm 잡 밖 컨테이너<!-- END GENERATED: rule:container-outside-slurm:title --> { #containers }
 
-컨테이너는 Enroot, Pyxis, Podman으로 Slurm 잡 안에서 실행해 주세요.
-
 <!-- BEGIN GENERATED: rule:container-outside-slurm -->
-컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는 **금지**입니다. 본인에게 DM으로 알리고, 하루 넘게 계속되면 관리자에게도 알립니다.
+컨테이너는 Slurm 잡 안에서 실행하세요. 잡 밖의 컨테이너는 **금지**이며, 본인과 관리자에게 알립니다.
 <!-- END GENERATED: rule:container-outside-slurm -->
 
-### <!-- BEGIN GENERATED: rule:container-login-node:title -->로그인 노드의 Slurm 잡 밖 컨테이너<!-- END GENERATED: rule:container-login-node:title --> { #containers-login }
+### 로그인 노드의 컨테이너 { #containers-login }
 
-로그인 노드에서는 이미지를 만들고 시험하는 데 컨테이너를 쓰실 수 있습니다.
-
-<!-- BEGIN GENERATED: rule:container-login-node -->
-로그인 노드의 컨테이너는 금지하지는 않지만, 본인에게 DM으로 알리고, 하루 넘게 계속되면 관리자에게도 알립니다.
-<!-- END GENERATED: rule:container-login-node -->
+로그인 노드에서는 Enroot로 이미지를 받고 시험할 수 있습니다. 이미지 빌드는 CPU 잡에서 Podman으로 하세요. -> [컨테이너: Podman으로 이미지 빌드](../guide/containers.md#podman-build)
 
 ## 대시보드
 

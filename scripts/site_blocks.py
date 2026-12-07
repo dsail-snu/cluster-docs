@@ -23,7 +23,8 @@ Generators:
                   does not have
   command:CMD:what, command:CMD:SUB:what  what it shows, its Korean summary
   policy:FIELD    one value of site.json policy; warn_percent is warn_fraction as a percent;
-                  gpus_per_node the allowed GPUs per node as a list (1, 2, 4, 8)
+                  gpus_per_node the allowed GPUs per node as a list (1, 2, 4, 8); ports
+                  whether outside reaches a port opened here, and how to reach a server
   storage:M:seq, storage:M:random
                   how fast the filesystem at M reads and writes (site.json storage, its
                   measured model): sequential in GB/s, random in operations a second
@@ -43,9 +44,8 @@ Generators:
                   values the register's: gpu-idle (told from the idle hours, the cancel with
                   its warning, or that no cancel is active), scratch-purge, ssh-rate,
                   queued-jobs, io-heavy (the share while the storage is slow, the time
-                  added up, the DM and the cancel), container-outside-slurm, tunnel,
-                  exposed-port (that the person is told); a rule the cluster does not
-                  run says so, or nothing
+                  added up, the DM and the cancel), outbound-ssh, and the forbidden ones
+                  (below); a rule the cluster does not run says so, or nothing
   rule:io-heavy:share, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead
                   one figure of the I/O rule as a notice lists it: 25%, 15분, 0.1초, 5분, 5%,
                   3시간, 30분, 1시간, 30분
@@ -55,11 +55,9 @@ Generators:
                   what counts as not using a GPU (the register's threshold)
   rule:outbound-ssh
                   the limit on new SSH connections to one outside address
-  rule:gpu-outside-job, rule:container-outside-slurm, rule:container-login-node,
-  rule:tunnel, rule:exposed-port
-                  whether the thing is forbidden (the register's forbids), from when its
-                  person is told and how often again
-  rule:ID:forbids 금지 when the register forbids the thing, as a notice lists it
+  rule:gpu-outside-job, rule:container-outside-slurm, rule:tunnel
+                  that the thing is forbidden, and who is told
+  rule:ID:forbids 금지 for one of those, as a notice lists it
   rule:ID:title, rule:ID:check
                   the rule's title, and the command that shows a person where they stand
   env:table       the users' environment variables: each with its value in a login and
@@ -401,46 +399,71 @@ def admins_after(entry):
     return max(min(spans) - (entry.get("after_seconds") or 0), 0) if spans else None
 
 
-def told_rule(rule_id, forbidden, allowed):
-    """A rule that tells the person (the register's person alerts), each part the
-    register's: whether the thing is forbidden (forbids: the sentence FORBIDDEN or
-    ALLOWED), from when the person is told (after_seconds), and either the
-    administrators told later (admins_after) or how often the message comes again
-    (repeat_hours). Nothing while the cluster does not run the rule."""
+def hears(entry):
+    """Who hears of what ENTRY forbids: the person, and the administrators when they are
+    told at the same time (admins_after)."""
+    return "본인과 관리자에게" if admins_after(entry) == 0 else "본인에게 DM으로"
 
-    def sentence(data):
-        r = rule(data, rule_id)
-        if not r["active"]:
-            return "\n"
-        law = f"{forbidden} **금지**입니다." if r.get("forbids") else f"{allowed} 금지하지는 않지만,"
-        when = f"{_span(r['after_seconds'])} 넘게 이어지면 " if r.get("after_seconds") else ""
-        later, again = admins_after(r), r.get("repeat_hours")
-        if later:
-            return f"{law} {when}본인에게 DM으로 알리고, {_span(later)} 넘게 계속되면 관리자에게도 알립니다.\n"
-        who = "본인에게 DM으로" if later is None else "본인과 관리자에게"
-        if again:
-            return f"{law} {when}{who} 알리고, 계속되면 {_span(again * 3600)}마다 다시 알려 드립니다.\n"
-        return f"{law} {when}{who} 알려 드립니다.\n"
 
-    return sentence
+def gpu_outside_rule(data):
+    """A process on a GPU in no job: forbidden, from when its person is told and how often again."""
+    r = rule(data, "gpu-outside-job")
+    if not r["active"]:
+        return "\n"
+    when = f"{_span(r['after_seconds'])} 넘게 이어지면 " if r.get("after_seconds") else ""
+    again = r.get("repeat_hours")
+    told = f"알리고, 계속되면 {_span(again * 3600)}마다 다시 알려 드립니다" if again else "알려 드립니다"
+    return f"Slurm 잡 밖에서 GPU를 쓰는 프로세스는 **금지**입니다. {when}{hears(r)} {told}.\n"
+
+
+def container_rule(data):
+    """A container outside a job on a computing node: forbidden, and who is told."""
+    r = rule(data, "container-outside-slurm")
+    if not r["active"]:
+        return "\n"
+    return f"컨테이너는 Slurm 잡 안에서 실행하세요. 잡 밖의 컨테이너는 **금지**이며, {hears(r)} 알립니다.\n"
+
+
+# The tunnel programs a page names, by the program the register lists, and each the site
+# may allow, with its particle.
+TUNNELS = {"cloudflared": "cloudflared", "ngrok": "ngrok", "code tunnel": "VS Code Tunnel"}
+TUNNELS_ALLOWED = {"tailscaled": "Tailscale은", "zerotier-one": "ZeroTier는"}
+
+
+def tunnel_rule(data):
+    """Tunnel programs: forbidden, and blocked while the egress policy rejects
+    (egress_policy_mode); the best known of the register's list, and the ones the site
+    lets people run (tunnel_programs, tunnel_programs_allowed)."""
+    r = rule(data, "tunnel")
+    if not r["active"]:
+        return "\n"
+    v = r["values"]
+    names = ", ".join(TUNNELS[p] for p in v.get("tunnel_programs", ()) if p in TUNNELS)
+    like = f"{names} 같은 " if names else ""
+    blocked = "**금지**이며 차단됩니다" if v.get("egress_policy_mode") == "reject" else "**금지**입니다"
+    usable = "".join(f" {TUNNELS_ALLOWED[p]} 사용할 수 있습니다." for p in v.get("tunnel_programs_allowed", ()))
+    return f"{like}터널 프로그램은 {blocked}. 실행하면 {hears(r)} 알립니다.{usable}\n"
+
+
+def ports(data):
+    """Whether a port opened on the cluster is reached from outside (policy.ports_closed:
+    the ingress policy), and how to reach a server there."""
+    closed = "클러스터에서 연 포트는 외부에서 접속할 수 없습니다. " if data["policy"].get("ports_closed") else ""
+    return (f"{closed}노트북이나 추론 서버에는 **SSH 포트 포워딩**으로 접속하세요. 혼자 쓰는 서버는 `127.0.0.1`로 여세요. "
+            "다른 주소로 열면 클러스터의 다른 사용자가 접속할 수 있습니다.\n")
 
 
 # The rules a page states as a sentence, each from the register's own values. A rule
 # without one here is stated by another block (disk: quota:section, login-limits:
-# login:limits, membership-end: policy:leave_grace_days and bot:leave).
+# login:limits, membership-end: policy:leave_grace_days and bot:leave, gpu-per-node:
+# policy:gpus_per_node).
 RULE_SENTENCES = {
     "gpu-idle": idle_rule, "scratch-purge": scratch_rule, "ssh-rate": ssh_rate_rule, "queued-jobs": queued_rule,
     "io-heavy": io_rule, "outbound-ssh": outbound_ssh_rule,
-    "gpu-outside-job": told_rule(
-        "gpu-outside-job", "Slurm 잡 밖에서 GPU를 쓰는 프로세스는", "Slurm 잡 밖에서 GPU를 쓰는 프로세스가"),
-    "container-outside-slurm": told_rule(
-        "container-outside-slurm", "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너는",
-        "컴퓨팅 노드의 Slurm 잡 밖에서 실행 중인 컨테이너가"),
-    "container-login-node": told_rule("container-login-node", "로그인 노드의 컨테이너는", "로그인 노드의 컨테이너는"),
-    "tunnel": told_rule("tunnel", "터널 프로그램은", "터널 프로그램은"),
-    "exposed-port": told_rule(
-        "exposed-port", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는", "다른 컴퓨터에서 접속할 수 있는 주소로 연 포트는"),
+    "gpu-outside-job": gpu_outside_rule, "container-outside-slurm": container_rule, "tunnel": tunnel_rule,
 }  # fmt: skip
+# The rules that forbid a thing; every other is a limit (owner 2026-12-07: none only tells).
+FORBIDDEN = ("gpu-outside-job", "container-outside-slurm", "tunnel")
 
 
 def rule_block(data, arg):
@@ -450,8 +473,8 @@ def rule_block(data, arg):
         return entry["title"] + "\n"
     if what == "check":
         return f"`{entry['check']}`\n"
-    if what == "forbids":  # as a notice lists a thing: 금지, or nothing to list
-        return "금지\n" if entry.get("forbids") else "\n"
+    if what == "forbids" and rule_id in FORBIDDEN:  # as a notice lists the thing
+        return "금지\n"
     if arg == "gpu-idle:criterion":
         return idle_criterion(data)
     figures = {"io-heavy": io_figures, "gpu-idle": idle_figures}.get(rule_id)
@@ -821,6 +844,8 @@ def body(data, name):
         return storage(data, mount, which) + "\n"
     if name == "submit:refusals":
         return submit_refusals(data)
+    if name == "policy:ports":
+        return ports(data)
     if kind == "policy":
         return policy(data, arg)
     if kind == "quota":

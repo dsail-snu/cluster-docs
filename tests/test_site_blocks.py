@@ -35,7 +35,7 @@ DATA = {
                     "slurm_usage_report_io_cancel_window_hours": 3, "io_mounts": ["/home"], "io_over_minutes": 15, "io_slow_minutes": 5, "io_kept_processes": ["sshd", "tmux: server"],
                     "io_slow_seconds": {"/home": 0.1}, "io_cancel_spared_share": 0.05}},
         *({"id": i, "title": i, "action": "notice", "check": "tool", "active": True, "anchor": f"policy/rules/#{i}", "values": {}}
-          for i in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node")),
+          for i in ("tunnel", "gpu-outside-job", "container-outside-slurm")),
         {"id": "outbound-ssh", "title": "외부 SSH 접속 빈도", "action": "notice, refuse", "check": "tool", "active": True,
          "anchor": "policy/rules/#outbound-ssh", "values": {"egress_policy_ssh_rate": "20/minute", "egress_policy_ssh_burst": 30}},
     ],
@@ -133,35 +133,36 @@ class Blocks(unittest.TestCase):
         self.assertIn("응답이 느린 컴퓨팅 노드", text, "no figure the register does not give")
         self.assertNotIn("평균", text)
 
-    def test_a_rule_that_tells_says_whether_it_forbids_who_is_told_and_when(self):
-        """Owner 2026-12-05: what is forbidden and what is only told is the register's
-        (forbids), with from when the person is told and how often again."""
-        told = self.ruled("tunnel")
-        told["rules"] = [dict(r, after_seconds=300, repeat_hours=1.0, forbids=False) if r["id"] == "tunnel" else r for r in told["rules"]]
-        text = site_blocks.body(told, "rule:tunnel")
-        self.assertEqual(text, "터널 프로그램은 금지하지는 않지만, 5분 넘게 이어지면 본인에게 DM으로 알리고, 계속되면 1시간마다 다시 알려 드립니다.\n")
-        barred = dict(DATA, rules=[dict(r, forbids=True, repeat_hours=24.0) if r["id"] == "gpu-outside-job" else r for r in DATA["rules"]])
-        text = site_blocks.body(barred, "rule:gpu-outside-job")
-        self.assertIn("프로세스는 **금지**입니다. 본인에게 DM으로 알리고, 계속되면 하루마다 다시", text)
-        self.assertEqual(site_blocks.body(barred, "rule:gpu-outside-job:forbids"), "금지\n")
-        self.assertEqual(site_blocks.body(DATA, "rule:tunnel:forbids"), "\n")
-        # What the administrators hear is the register's too, and unsaid while it does not say.
-        self.assertNotIn("관리자", text)
+    def test_a_forbidden_thing_says_so_and_who_is_told(self):
+        """Owner 2026-12-07: a rule forbids or allows; none only tells."""
 
-        def heard(**said):
-            data = dict(DATA, rules=[dict(r, **said) if r["id"] == "tunnel" else r for r in DATA["rules"]])
-            return site_blocks.body(data, "rule:tunnel")
+        def said(rule_id, values=None, **more):
+            rules = [dict(r, **more, values=values or r["values"]) if r["id"] == rule_id else r for r in DATA["rules"]]
+            return site_blocks.body(dict(DATA, rules=rules), f"rule:{rule_id}")
 
-        self.assertIn("않지만, 본인과 관리자에게 알려 드립니다.", heard(admins_after_seconds=0, admins_alerts=[]))
-        self.assertIn("본인과 관리자에게 알리고, 계속되면 1시간마다 다시", heard(admins_after_seconds=0, repeat_hours=1.0))
-        self.assertIn("본인에게 DM으로 알리고, 하루 넘게 계속되면 관리자에게도 알립니다.", heard(admins_after_seconds=86400, repeat_hours=24.0))
-        self.assertNotIn("관리자", heard(admins_after_seconds=None, admins_alerts=[]))
-        # The administrators' own alert counts by its time against the person's.
-        own = [{"alert": "A", "after_seconds": 900}]
-        self.assertIn("15분 넘게 이어지면 본인과 관리자에게", heard(admins_after_seconds=None, admins_alerts=own, after_seconds=900))
-        self.assertIn("10분 넘게 계속되면 관리자에게도", heard(admins_after_seconds=None, admins_alerts=own, after_seconds=300))
-        for rule_id in ("tunnel", "exposed-port", "gpu-outside-job", "container-outside-slurm", "container-login-node"):
-            self.assertEqual(site_blocks.body(self.ruled(rule_id, active=False), f"rule:{rule_id}"), "\n")
+        own = [{"alert": "A", "after_seconds": 900}]  # the administrators' own alert, by its time against the person's
+        self.assertEqual(said("gpu-outside-job", after_seconds=900, repeat_hours=1.0, admins_after_seconds=None, admins_alerts=own),
+                         "Slurm 잡 밖에서 GPU를 쓰는 프로세스는 **금지**입니다. 15분 넘게 이어지면 본인과 관리자에게 알리고, "
+                         "계속되면 1시간마다 다시 알려 드립니다.\n")  # fmt: skip
+        self.assertNotIn("관리자", said("gpu-outside-job"), "unsaid while the register does not say")
+        self.assertEqual(said("container-outside-slurm", admins_after_seconds=0),
+                         "컨테이너는 Slurm 잡 안에서 실행하세요. 잡 밖의 컨테이너는 **금지**이며, 본인과 관리자에게 알립니다.\n")  # fmt: skip
+        listed = {"egress_policy_mode": "reject", "tunnel_programs": ["cloudflared", "ngrok", "frpc", "code tunnel"]}
+        self.assertEqual(said("tunnel", {**listed, "tunnel_programs_allowed": ["tailscaled"]}, admins_after_seconds=0),
+                         "cloudflared, ngrok, VS Code Tunnel 같은 터널 프로그램은 **금지**이며 차단됩니다. 실행하면 본인과 관리자에게 "
+                         "알립니다. Tailscale은 사용할 수 있습니다.\n")  # fmt: skip
+        self.assertNotIn("Tailscale", said("tunnel", listed))
+        self.assertNotIn("차단", said("tunnel", {**listed, "egress_policy_mode": "audit"}))
+        for rule_id in site_blocks.FORBIDDEN:
+            self.assertEqual(said(rule_id, active=False), "\n")
+            self.assertEqual(site_blocks.body(DATA, f"rule:{rule_id}:forbids"), "금지\n")
+        with self.assertRaises(SystemExit):
+            site_blocks.body(DATA, "rule:ssh-rate:forbids")
+
+    def test_the_ports_are_closed_only_where_the_cluster_closes_them(self):
+        closed = dict(DATA, policy=dict(DATA["policy"], ports_closed=True))
+        self.assertTrue(site_blocks.body(closed, "policy:ports").startswith("클러스터에서 연 포트는 외부에서 접속할 수 없습니다."))
+        self.assertTrue(site_blocks.body(DATA, "policy:ports").startswith("노트북이나 추론 서버에는"))
 
     def test_outbound_ssh_says_the_rate_the_register_gives(self):
         text = site_blocks.body(DATA, "rule:outbound-ssh")

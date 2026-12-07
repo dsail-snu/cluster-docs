@@ -79,7 +79,7 @@ ssh cluster
 ## VSCode로 접속하기
 
 - **VSCode Remote-SSH**는 위의 `~/.ssh/config`를 그대로 인식합니다. VSCode에서 `Remote-SSH: Connect to Host...` -> `cluster`를 선택하세요.
-- **VSCode Tunnel은 사용하지 마세요.** 로그인 노드의 CPU를 많이 잡아먹습니다. 반드시 **Remote-SSH**를 쓰세요.
+- **VS Code Tunnel은 금지이며 차단됩니다.** 반드시 **Remote-SSH**를 쓰세요. -> [터널 프로그램](../policy/rules.md#tunnel)
 
 ## 웹 포털
 

@@ -143,6 +143,11 @@ qos                                                     # 무엇이 내 QoS를 �
 저장된 코어 파일은 그 노드에 최대 2주 동안 남습니다. 내 코어 파일은 `coredumpctl list`로 보고, 가장 최근 것을 `coredumpctl dump -o core`로 꺼냅니다.
 컴퓨팅 노드의 코어 파일은 그 노드에서 실행 중인 내 잡 안에서 봅니다(`srun --jobid=<JOBID> --overlap --pty bash -i`).
 
+### `ncu`, `nsys`가 `ERR_NVGPUCTRPERM`으로 실패해요
+
+일반 사용자의 GPU 프로파일러(`ncu`, `nsys`) 사용은 지원하지 않습니다. 이 프로파일러가 읽는 GPU 성능 카운터를
+NVIDIA 드라이버가 일반 사용자에게 열지 않습니다. 필요하면 관리자에게 문의하세요.
+
 ### `module: command not found`, 또는 원하는 CUDA 버전이 없어요
 
 `module avail cuda`로 올라와 있는 버전을 확인하세요. 원하는 버전이 없으면 CUDA가 들어 있는 컨테이너를 쓰거나

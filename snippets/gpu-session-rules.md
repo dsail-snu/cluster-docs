@@ -9,7 +9,7 @@
 | 1 | **본인 소속 팀 QoS**로 실행 | `--qos=<팀 QoS>` (`qos` 로 확인) |
 | 2 | 다 쓰면 **즉시 반납** | 셸에서 `exit`, 또는 `scancel <JOBID>` |
 
-<!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. 팀 QoS 없이 제출하면 거부됩니다.<!-- END GENERATED: rule:sessions -->
+<!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 기본 QoS로 시작할 수 없습니다. 팀 QoS(`--qos=<팀 QoS>`)로 시작합니다.<!-- END GENERATED: rule:sessions -->
 
 ```bash
 # GPU를 점유하는 인터랙티브 셸 (팀 QoS는 본인 것으로. `qos` 로 확인)

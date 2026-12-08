@@ -119,7 +119,7 @@ cloudflared, ngrok, VS Code Tunnel 같은 터널 프로그램은 **금지**이�
 
 ## 로그인 노드 한도 { #login }
 
-로그인 노드는 모두가 함께 쓰는 접속 지점입니다. 안정성을 위해 **사용자별 자원 한도**가 걸려 있습니다. <!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits -->
+로그인 노드는 모두가 함께 쓰는 접속 지점입니다. 안정성을 위해 **사용자별 자원 한도**가 걸려 있습니다. <!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 12개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits -->
 
 - VSCode 접속, 코드 편집, 가벼운 작업에는 지장이 없는 수준입니다.
 - **무거운 연산은 반드시 Slurm으로 컴퓨팅 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
@@ -129,36 +129,36 @@ cloudflared, ngrok, VS Code Tunnel 같은 터널 프로그램은 **금지**이�
 **2026-12-09(수) 02:00부터** 로그인 노드의 `/tmp`, `/var/tmp`는 사용자마다 따로 있습니다. 서로의 파일은 보이지 않습니다.
 <!-- END GENERATED: login:private_dirs -->
 
-## 디스크 한도 { #disk }
+## 스토리지 한도 { #disk }
 
 <!-- BEGIN GENERATED: quota:section -->
-사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. **2026-12-09(수) 10:00부터** 한도에 도달하면 그 공간에 더 쓸 수 없고, 새 잡 제출도 보류됩니다. 사용량이 한도 아래로 내려가면 바로 풀립니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
+사람마다 아래 스토리지 한도(용량과 파일 수)가 있습니다. **2026-12-09(수) 10:00부터** 한도에 도달하면 그 공간에 더 쓸 수 없고, 새 잡 제출도 보류됩니다. 사용량이 한도 아래로 내려가면 바로 풀립니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
 
 | 공간 | 용량 한도 | 파일 수 한도 |
 |---|---|---|
-| 로그인 노드의 `/` | 20 GiB | 58,593개 |
-| `/home` | 10 TiB | 3,000만개 |
-| `/scratch` | 5 TiB | 1,500만개 |
+| 로그인 노드의 `/` | 50 GiB | 244,140개 |
+| `/home` | 10 TiB | 5,000만개 |
+| `/scratch` | 5 TiB | 2,500만개 |
 
-- 파일 수 한도는 용량에 비례합니다(1 TiB당 300만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
+- 파일 수 한도는 용량에 비례합니다(1 TiB당 500만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
-내 사용량과 한도는 <!-- BEGIN GENERATED: rule:disk:check -->`usage disk`<!-- END GENERATED: rule:disk:check -->로 봅니다. -> [스토리지: 용량 한도와 정리](../guide/storage.md#용량-한도와-정리)
+내 사용량과 한도는 <!-- BEGIN GENERATED: rule:disk:check -->`usage storage`<!-- END GENERATED: rule:disk:check -->로 봅니다. -> [스토리지: 용량 한도와 정리](../guide/storage.md#용량-한도와-정리)
 
 ## `/scratch` 정리 { #scratch }
 
-`/scratch`에서 <!-- BEGIN GENERATED: rule:scratch-purge -->**60일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 **14일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
-정리될 내 파일과 날짜는 <!-- BEGIN GENERATED: rule:scratch-purge:check -->`usage disk`<!-- END GENERATED: rule:scratch-purge:check -->로 봅니다. -> [스토리지: `/scratch`](../guide/storage.md#scratch-빠른-작업-공간)
+`/scratch`에서 <!-- BEGIN GENERATED: rule:scratch-purge -->사용률이 **80%**를 넘으면 **60일 동안 아무도 읽거나 쓰지 않은 파일**을 오래 쓰지 않은 것부터 DM으로 알려 드리고 **3일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
+정리될 내 파일과 날짜는 <!-- BEGIN GENERATED: rule:scratch-purge:check -->`usage storage`<!-- END GENERATED: rule:scratch-purge:check -->로 봅니다. -> [스토리지: `/scratch`](../guide/storage.md#scratch-빠른-작업-공간)
 
 ## 공유 스토리지 I/O 과다 점유 { #io }
 
 공유 스토리지는 모두가 함께 씁니다. 한 사람이 공유 스토리지의 I/O를 과다 점유하면 그 사람의 잡과 로그인 노드 프로세스가 자동으로 취소됩니다.
 
 <!-- BEGIN GENERATED: rule:io-heavy -->
-**I/O 점유율**은 `/home` 디스크를 쓴 시간 가운데 내 잡과 로그인 노드 프로세스가 차지한 비율입니다. 최근 15분 평균 점유율이 **25% 이상**이고 `/home` 응답이 **0.1초**보다 느린 컴퓨팅 노드가 있으면 **과다 점유**입니다. 과다 점유 시간은 최근 **3시간**을 합산합니다.
+**I/O 점유율**은 `/home` 디스크를 쓴 시간 가운데 내 잡과 로그인 노드 프로세스가 차지한 비율입니다. 최근 15분 평균 점유율이 **33% 이상**이고 `/home` 응답이 **0.1초**보다 느린 컴퓨팅 노드가 **3대 이상**이면 **과다 점유**입니다. 과다 점유 시간은 최근 **3시간**을 합산합니다.
 
 - 누적 **30분**: DM으로 알려 드립니다.
-- 누적 **1시간**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 25% 미만이 될 때까지 자동으로 취소합니다. 로그인 셸과 `tmux`처럼 접속을 유지하는 프로세스는 제외합니다.
+- 누적 **1시간**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 33% 미만이 될 때까지 자동으로 취소합니다. 로그인 셸과 `tmux`처럼 접속을 유지하는 프로세스는 제외합니다.
 <!-- END GENERATED: rule:io-heavy -->
 
 내 I/O는 <!-- BEGIN GENERATED: rule:io-heavy:check -->`usage io`<!-- END GENERATED: rule:io-heavy:check -->로 봅니다. I/O를 줄이는 방법은 [스토리지: 공유 스토리지를 느리게 만들지 않는 법](../guide/storage.md#공유-스토리지를-느리게-만들지-않는-법)에 있습니다.

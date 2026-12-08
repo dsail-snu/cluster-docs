@@ -90,6 +90,10 @@ class Blocks(unittest.TestCase):
         self.assertEqual(site_blocks.body(DATA, "rule:gpu-idle:check"), "`tool part`\n")
         self.assertIn("**60일 동안", site_blocks.body(DATA, "rule:scratch-purge"))
         self.assertIn("**14일 뒤**", site_blocks.body(DATA, "rule:scratch-purge"))
+        self.assertNotIn("사용률", site_blocks.body(DATA, "rule:scratch-purge"))
+        filled = self.ruled("scratch-purge", scratch_space_purge_above_fill=0.8)
+        self.assertIn("사용률이 **80%**를 넘으면 **60일 동안", site_blocks.body(filled, "rule:scratch-purge"))
+        self.assertEqual(site_blocks.body(filled, "rule:scratch-purge:fill"), "80%\n")
         ssh = site_blocks.body(DATA, "rule:ssh-rate")
         self.assertIn("**10분 동안 새 SSH 접속을 100번**", ssh)
         self.assertIn("**10분 동안 차단**", ssh)
@@ -113,13 +117,13 @@ class Blocks(unittest.TestCase):
         cancelled."""
         on = site_blocks.body(DATA, "rule:io-heavy")
         for part in ("`/home` 디스크를 쓴 시간 가운데", "최근 15분 평균 점유율이 **25% 이상**",
-                     "응답이 **0.1초**보다 느린 컴퓨팅 노드가 있으면 **과다 점유**", "최근 **3시간**을 합산",
+                     "응답이 **0.1초**보다 느린 컴퓨팅 노드가 **1대 이상**이면 **과다 점유**", "최근 **3시간**을 합산",
                      "누적 **30분**: DM으로", "누적 **1시간**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 25% 미만",
                      "로그인 셸과 `tmux`처럼"):  # fmt: skip
             self.assertIn(part, on)
-        figures = ("share", "over", "slow", "mean", "spared", "window", "notice", "cancel", "lead")
+        figures = ("share", "nodes", "over", "slow", "mean", "spared", "window", "notice", "cancel", "lead")
         self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in figures],
-                         ["25%\n", "15분\n", "0.1초\n", "5분\n", "5%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
+                         ["25%\n", "1대\n", "15분\n", "0.1초\n", "5분\n", "5%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
         off = self.ruled("io-heavy", slurm_usage_report_io_cancel_after_hours=0)
         self.assertIn("과다 점유가 **15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("취소", site_blocks.body(off, "rule:io-heavy"))
@@ -245,18 +249,18 @@ class Blocks(unittest.TestCase):
         self.assertIn("운영하지 않습니다", site_blocks.dashboards(dict(DATA, services=svc)))
         shown = site_blocks.dashboards(site)
         self.assertNotRegex(shown, r"[{}]", "every name a line holds is filled")
-        self.assertIn("`usage disk`", shown)
+        self.assertIn("`usage storage`", shown)
 
     def test_the_sessions_rule_says_whether_submit_checks_it(self):
         on = dict(DATA, policy=dict(DATA["policy"], interactive_team_qos=True))
         off = dict(DATA, policy=dict(DATA["policy"], interactive_team_qos=False))
-        self.assertIn("거부됩니다", site_blocks.sessions_rule(on))
+        self.assertIn("기본 QoS로 시작할 수 없습니다", site_blocks.sessions_rule(on))
         self.assertNotIn("거부", site_blocks.sessions_rule(off))
 
     def test_the_limits_appear_when_the_cluster_sets_them(self):
         none = dict(DATA, quota={})
-        self.assertIn("디스크 한도는 없습니다", site_blocks.quota_section(none))
-        self.assertIn("디스크 사용 현황(매일 08:30)", site_blocks.quota_section(none))
+        self.assertIn("스토리지 한도는 없습니다", site_blocks.quota_section(none))
+        self.assertIn("스토리지 사용 현황(매일 08:30)", site_blocks.quota_section(none))
         self.assertEqual(site_blocks.quota_each(none, "/scratch"), "\n")
         q = {"/home": {"block_hard_tib": 10.0, "block_warn_tib": 9.0, "inode_hard": 30000000, "inode_warn": 27000000}}
         on = dict(DATA, quota=q, policy=dict(DATA["policy"], submit_holds_disk=True))
@@ -395,7 +399,7 @@ class Blocks(unittest.TestCase):
 
 class EveryCommand(unittest.TestCase):
     """The reference listed options for sq and qos only (2026-11-27 audit); and a command
-    with subcommands (usage disk) had its parts named nowhere (2026-12-04)."""
+    with subcommands (usage storage) had its parts named nowhere (2026-12-04)."""
 
     def test_every_commands_options_under_its_heading(self):
         data = dict(DATA, commands={**DATA["commands"], "other": {"summary_ko": "x", "options": []}})
@@ -429,7 +433,7 @@ class FromTheData(unittest.TestCase):
 
     def data(self, **policy):
         return dict(DATA, policy=dict(DATA["policy"], **policy), commands={**DATA["commands"], "usage": {
-            "summary_ko": "현황", "options": [], "subcommands": [{"name": "disk", "summary_ko": "내 사용량", "options": []}]}},
+            "summary_ko": "현황", "options": [], "subcommands": [{"name": "storage", "summary_ko": "내 사용량", "options": []}]}},
             messages={"hold_ended": "Ended on", "hold_disk": "Disk on"},
             storage={"/home": {"read_bps": 1272070703, "write_bps": 894575285, "read_iops": 1587, "write_iops": 483}},
             services={"bot": True}, bot={"command": "/c", "subcommands": [{"name": "join"}, {"name": "unban"}]})  # fmt: skip
@@ -441,8 +445,8 @@ class FromTheData(unittest.TestCase):
                 site_blocks.body(self.data(gpus_per_node=bad), "policy:gpus_per_node")
 
     def test_a_command_is_named_only_when_the_cluster_has_it(self):
-        self.assertEqual(site_blocks.body(self.data(), "command:usage:disk"), "`usage disk`\n")
-        self.assertEqual(site_blocks.body(self.data(), "command:usage:disk:what"), "내 사용량\n")
+        self.assertEqual(site_blocks.body(self.data(), "command:usage:storage"), "`usage storage`\n")
+        self.assertEqual(site_blocks.body(self.data(), "command:usage:storage:what"), "내 사용량\n")
         with self.assertRaises(SystemExit):
             site_blocks.body(self.data(), "command:du-me")
 
@@ -458,7 +462,7 @@ class FromTheData(unittest.TestCase):
         self.assertIn("**500개**", out)
         self.assertIn("### `Ended on`", out)
         self.assertIn("### `Disk on`", out)
-        self.assertIn("`usage disk`", out, "the disk refusal points at the command")
+        self.assertIn("`usage storage`", out, "the disk refusal points at the command")
         holds = site_blocks.submit_refusals(self.data(submit_holds=True))
         self.assertNotIn("Disk on", holds, "disk holds off")
         self.assertNotIn("개**", holds, "no cap")

@@ -31,7 +31,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 ### 로그인 노드가 느리거나 내 프로세스가 죽어요
 
-<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업이 이 한도에 걸린 것이니,
+<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 12개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업이 이 한도에 걸린 것이니,
 **연산은 Slurm으로 컴퓨팅 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
 
 ## 잡이 실행되지 않을 때 (Pending) { #잡이-안-돌-때-pending }
@@ -76,7 +76,7 @@ QoS와 우선순위의 배경은 [Slurm 레퍼런스](../reference/slurm.md#qos)
 
 ### `Your disk use on`
 
-메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 쓰기도 실패합니다. `usage disk`로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, 곧 다시 제출할 수 있습니다. 실행 중인 잡은 계속 실행됩니다.
+메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 쓰기도 실패합니다. `usage storage`로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, 곧 다시 제출할 수 있습니다. 실행 중인 잡은 계속 실행됩니다.
 <!-- END GENERATED: submit:refusals -->
 
 ### `Requested node configuration is not available`
@@ -131,9 +131,9 @@ qos                                                     # 무엇이 내 QoS를 �
 
 ### `Disk quota exceeded` 오류가 나요
 
-그 공간의 디스크 한도(용량이나 파일 수)에 도달했습니다. Python에서는 `OSError: [Errno 122] Disk quota exceeded`로 나옵니다.
-어느 공간에 얼마나 쓰는지와 정리 후보 폴더는 `usage disk`로 봅니다. 사용량이 한도 아래로 내려가면 바로 다시 쓸 수 있습니다.
--> [디스크 한도](../policy/rules.md#disk)
+그 공간의 스토리지 한도(용량이나 파일 수)에 도달했습니다. Python에서는 `OSError: [Errno 122] Disk quota exceeded`로 나옵니다.
+어느 공간에 얼마나 쓰는지와 정리 후보 폴더는 `usage storage`로 봅니다. 사용량이 한도 아래로 내려가면 바로 다시 쓸 수 있습니다.
+-> [스토리지 한도](../policy/rules.md#disk)
 
 ### 프로그램이 비정상 종료됐을 때 코어 덤프
 

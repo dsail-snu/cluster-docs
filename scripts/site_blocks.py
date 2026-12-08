@@ -18,7 +18,7 @@ CI runs it with --check, so a page whose block no longer matches the data fails 
 Generators:
   options:CMD     the options of the cluster command CMD (CMD:SUB of its subcommand SUB), as a table
   options:all     every cluster command's options, and each subcommand's, under a heading each
-  command:CMD     the cluster command CMD (CMD:SUB: its subcommand, `usage disk`), as code: a
+  command:CMD     the cluster command CMD (CMD:SUB: its subcommand, `usage storage`), as code: a
                   page names one only through this, so it never names a command the cluster
                   does not have
   command:CMD:what, command:CMD:SUB:what  what it shows, its Korean summary
@@ -46,11 +46,13 @@ Generators:
                   queued-jobs, io-heavy (the share while the storage is slow, the time
                   added up, the DM and the cancel), outbound-ssh, and the forbidden ones
                   (below); a rule the cluster does not run says so, or nothing
-  rule:io-heavy:share, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead
-                  one figure of the I/O rule as a notice lists it: 25%, 15분, 0.1초, 5분, 5%,
+  rule:io-heavy:share, :nodes, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead
+                  one figure of the I/O rule as a notice lists it: 25%, 3대, 15분, 0.1초, 5분, 5%,
                   3시간, 30분, 1시간, 30분
   rule:gpu-idle:told, :cancel, :warn
                   one figure of the rule on jobs leaving their GPUs idle: 2시간, 6시간, 1시간
+  rule:scratch-purge:fill
+                  how full /scratch is before its purge removes anything: 80%
   rule:gpu-idle:criterion
                   what counts as not using a GPU (the register's threshold)
   rule:outbound-ssh
@@ -129,8 +131,8 @@ def term(data, term_id):
 
 
 def _command(data, name):
-    """(entry, shown) of the cluster command NAME ("sq", or "usage:disk" for a
-    subcommand, shown as "usage disk"), refused when the cluster has none of that name."""
+    """(entry, shown) of the cluster command NAME ("sq", or "usage:storage" for a
+    subcommand, shown as "usage storage"), refused when the cluster has none of that name."""
     cmd, _, sub = name.partition(":")
     entry = data["commands"].get(cmd)
     if entry and sub:
@@ -217,7 +219,7 @@ def submit_refusals(data):
         if p.get("submit_holds_disk"):
             out.append(f"### `{m['hold_disk']}`\n\n"
                        "메시지에 적힌 곳에서 용량이나 파일 수가 한도에 도달해, 공간을 비울 때까지 새 잡을 낼 수 없습니다. 그곳에는 쓰기도 실패합니다. "
-                       f"{command(data, 'usage:disk')}로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, "
+                       f"{command(data, 'usage:storage')}로 어디에 얼마나 쓰는지와 정리 후보 폴더를 보고 공간을 비우면, "
                        "곧 다시 제출할 수 있습니다. 실행 중인 잡은 계속 실행됩니다.\n")  # fmt: skip
     return "\n".join(out) or "\n"
 
@@ -256,13 +258,22 @@ def idle_rule(data):
 
 
 def scratch_rule(data):
-    """The purge of the scratch space: unused for the stale days, told, removed after the grace days."""
+    """The purge of the scratch space: unused for the stale days, told, removed after the
+    grace days; with a fill level, only while the space is fuller, unused longest first."""
     r = rule(data, "scratch-purge")
     if not r["active"]:
         return "오래 쓰지 않은 파일을 자동으로 정리하지 않습니다.\n"
     v = r["values"]
-    return (f"**{v['scratch_space_stale_days']}일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 "
-            f"**{v['scratch_space_grace_days']}일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.\n")
+    unused, fill = f"**{v['scratch_space_stale_days']}일 동안 아무도 읽거나 쓰지 않은 파일**", v.get("scratch_space_purge_above_fill")
+    which = f"사용률이 **{_percent(fill)}**를 넘으면 {unused}을 오래 쓰지 않은 것부터" if fill else f"{unused}은"
+    return (f"{which} DM으로 알려 드리고 **{v['scratch_space_grace_days']}일 뒤**에 정리합니다. "
+            "그사이 읽거나 쓴 파일은 남습니다.\n")
+
+
+def scratch_figures(data):
+    """fill: how full the scratch space is before its purge removes anything."""
+    fill = rule(data, "scratch-purge")["values"].get("scratch_space_purge_above_fill")
+    return {"fill": _percent(fill)} if fill else {}
 
 
 def ssh_rate_rule(data):
@@ -312,7 +323,8 @@ def _seconds(seconds):
 
 
 def io_figures(data):
-    """The I/O rule's figures as the pages say them (the register's values): share, over
+    """The I/O rule's figures as the pages say them (the register's values): share, nodes
+    (how many computing nodes are slow at once), over
     (how long the share and the slow nodes are looked at), slow (the response time over
     which a node counts as slow, when every measured filesystem has the same), mean (how
     long that response time is averaged) and spared (the share under which a job or a
@@ -320,7 +332,7 @@ def io_figures(data):
     time that sends the DM (the cancel's warning step), the cancel's, and the least time
     between the two (lead); without one, notice is the minutes that tell."""
     v = rule(data, "io-heavy")["values"]
-    out = {"share": _percent(v["slurm_usage_report_io_share"])}
+    out = {"share": _percent(v["slurm_usage_report_io_share"]), "nodes": f"{v.get('slurm_usage_report_io_slow_nodes', 1)}대"}
     for name, key in (("over", "io_over_minutes"), ("mean", "io_slow_minutes")):
         if v.get(key):
             out[name] = _hours(v[key] / 60)
@@ -351,7 +363,7 @@ def io_rule(data):
     over = f"최근 {f['over']} 평균 " if "over" in f else ""
     slow = f"**{f['slow']}**보다 느린" if "slow" in f else "느린"
     head = (f"**I/O 점유율**은 {mounts} 디스크를 쓴 시간 가운데 내 잡과 로그인 노드 프로세스가 차지한 비율입니다. "
-            f"{over}점유율이 **{f['share']} 이상**이고 {mounts} 응답이 {slow} 컴퓨팅 노드가 있으면 **과다 점유**입니다.")
+            f"{over}점유율이 **{f['share']} 이상**이고 {mounts} 응답이 {slow} 컴퓨팅 노드가 **{f['nodes']} 이상**이면 **과다 점유**입니다.")
     if "cancel" not in f:
         return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다.\n"
     return (f"{head} 과다 점유 시간은 최근 **{f['window']}**을 합산합니다.\n\n"
@@ -477,7 +489,7 @@ def rule_block(data, arg):
         return "금지\n"
     if arg == "gpu-idle:criterion":
         return idle_criterion(data)
-    figures = {"io-heavy": io_figures, "gpu-idle": idle_figures}.get(rule_id)
+    figures = {"io-heavy": io_figures, "gpu-idle": idle_figures, "scratch-purge": scratch_figures}.get(rule_id)
     if figures and what in figures(data):
         return figures(data)[what] + "\n"
     if what or rule_id not in RULE_SENTENCES:
@@ -523,7 +535,7 @@ PORTAL_GROUPS = {
     "clusters": "**Clusters**: 브라우저에서 로그인 노드의 터미널을 엽니다.",
 }
 # What each dashboard (site.json services.dashboards, by uid) shows, for a person looking
-# at their own jobs and nodes ({usage_disk}: the command, as the cluster names it).
+# at their own jobs and nodes ({usage_storage}: the command, as the cluster names it).
 # tests/test_site_blocks.py holds every exported uid to a line.
 DASHBOARDS = {
     "slurm-gpu-allocation": "지금 GPU마다 누가 어떤 잡으로 쓰는지(**Allocations now**), 잡별 GPU 사용률과 메모리, "
@@ -532,7 +544,7 @@ DASHBOARDS = {
                  "위쪽의 **hostname**에서 노드를 고릅니다.",
     "slurm-scheduler": "클러스터 전체의 노드 상태, 쓰고 있는 CPU와 GPU, 실행 중인 잡과 대기 중인 잡.",
     "storage-person": "한 사람의 파일시스템별 사용량과 파일 수(경고 수준과 한도), 정리 후보 폴더, 내 잡과 로그인의 I/O를 "
-                      "시간에 따라 봅니다. {usage_disk}가 보여 주는 값입니다. 위쪽의 **user**에서 사람을 고릅니다.",
+                      "시간에 따라 봅니다. {usage_storage}가 보여 주는 값입니다. 위쪽의 **user**에서 사람을 고릅니다.",
     "storage-io": "공유 스토리지(NFS)와 디스크를 누가 얼마나 읽고 쓰는지: 노드별, 잡별(**Top jobs by I/O**).",
     "node-exporter-hosts": "모든 호스트의 자세한 수치(CPU, 메모리, 디스크, 네트워크). 위쪽의 **nodename**에서 "
                            "호스트를 고릅니다.",
@@ -558,7 +570,7 @@ def dashboards(data):
     boards = data["services"]["dashboards"]
     if not data["services"]["dashboard"] or not boards:
         return "웹 대시보드는 운영하지 않습니다.\n"
-    names = {"usage_disk": command(data, "usage:disk")}
+    names = {"usage_storage": command(data, "usage:storage")}
     return "".join(f"- **{b['title']}**: {DASHBOARDS.get(b['uid'], '').format(**names)}".rstrip(": ") + "\n"
                    for b in boards)  # fmt: skip
 
@@ -597,8 +609,8 @@ def shared_data(data):
 
 def sessions_rule(data):
     if data["policy"]["interactive_team_qos"]:
-        return ("`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. "
-                "팀 QoS 없이 제출하면 거부됩니다.\n")
+        return ("`srun`, `salloc`으로 여는 GPU 세션은 기본 QoS로 시작할 수 없습니다. "
+                "팀 QoS(`--qos=<팀 QoS>`)로 시작합니다.\n")
     return "`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로 실행해 주세요.\n"
 
 
@@ -664,7 +676,7 @@ def report_when(data, name):
 
 
 def _tb(tib):
-    """A size the site gives in TiB, in the binary units the limits are set and `usage disk`
+    """A size the site gives in TiB, in the binary units the limits are set and `usage storage`
     counts in: 10 TiB, and under one, 20 GiB."""
     return f"{tib:g} TiB" if tib >= 1 else f"{round(tib * 1024, -1):g} GiB"
 
@@ -698,14 +710,14 @@ def quota_section(data):
     there are none."""
     q, p = data["quota"], data["policy"]
     if not q:
-        return ("사람마다 정해진 디스크 한도는 없습니다. 사용량은 Slack의 디스크 사용 현황"
+        return ("사람마다 정해진 스토리지 한도는 없습니다. 사용량은 Slack의 스토리지 사용 현황"
                 f"({report_when(data, 'disk')})으로 알려 드립니다.\n")
     start = since(data, "limits_from")
     start = f"**{start}부터** " if start else ""
     at = "더 쓸 수 없고, 새 잡 제출도 보류됩니다" if p.get("submit_holds_disk") else "더 쓸 수 없습니다"
     rows = [(_place(m), f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
     return (
-        f"사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. {start}한도에 도달하면 그 공간에 {at}. "
+        f"사람마다 아래 스토리지 한도(용량과 파일 수)가 있습니다. {start}한도에 도달하면 그 공간에 {at}. "
         "사용량이 한도 아래로 내려가면 바로 풀립니다. "
         f"한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
         + "| 공간 | 용량 한도 | 파일 수 한도 |\n|---|---|---|\n"

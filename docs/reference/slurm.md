@@ -30,7 +30,7 @@
 | `sq` | 큐, 사용자별 사용 자원, 파티션별 남은 자원 |
 | `usage` | 규칙별 내 현황 (경고, 한도, 취소) |
 | `usage gpu` | 잡의 실제 GPU 사용: 사용률, SM 활동, 메모리, 전력 (실행 중이거나 끝난 잡) |
-| `usage disk` | 내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일 |
+| `usage storage` | 내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일 |
 | `usage io` | 공유 스토리지 I/O 점유율, 내 잡과 로그인 노드 세션의 I/O, 알림 여부 |
 | `usage submit` | 새 잡 거부 여부와 이유: 제출 잡 한도, 제출 보류 |
 | `usage login-node` | 이 로그인 노드의 내 CPU, 메모리, 프로세스 수와 사용자별 자원 한도 |
@@ -120,7 +120,7 @@
 | `--ascii` | ASCII glyphs for terminals without UTF-8 |
 | `--wide` | every column at full width, whatever the terminal fits |
 
-#### `usage disk`의 옵션
+#### `usage storage`의 옵션
 
 | 옵션 | 설명 |
 |---|---|
@@ -314,7 +314,7 @@ trap 'touch /scratch/$USER/ckpt.request' TERM
 | `--gres=gpu:<GPU 타입>:N` (또는 `--gpus=<GPU 타입>:N`) | 그 GPU 타입의 **풀**(그 타입 GPU가 있는 노드 전체)로 제출. Slurm이 가장 먼저 시작할 수 있는 노드를 고릅니다 |
 | GPU를 요청했는데 **타입 미지정** | 기본 타입으로 보정되고 안내 메시지가 나옵니다. 규정상 **항상 타입을 적으세요** |
 | GPU 잡이 `--partition` 을 직접 지정 | **무시**하고 그 GPU 타입의 풀로 보냅니다 |
-| `srun`, `salloc` 으로 여는 **GPU 세션** | <!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 팀 QoS(`--qos=<팀 QoS>`)로만 시작할 수 있습니다. 팀 QoS 없이 제출하면 거부됩니다.<!-- END GENERATED: rule:sessions --> |
+| `srun`, `salloc` 으로 여는 **GPU 세션** | <!-- BEGIN GENERATED: rule:sessions -->`srun`, `salloc`으로 여는 GPU 세션은 기본 QoS로 시작할 수 없습니다. 팀 QoS(`--qos=<팀 QoS>`)로 시작합니다.<!-- END GENERATED: rule:sessions --> |
 | **GPU 미요청 (CPU 전용 잡)** | CPU 잡이 쓸 수 있는 노드 전체로 제출. GPU 잡 몫의 코어는 따로 보호됩니다 |
 
 - 한 GPU 타입이 여러 파티션에 나뉘어 있어도 하나의 풀처럼 동작합니다. 한쪽 파티션이 꽉 차면 잡은 다른 쪽의 빈 노드로 갑니다.

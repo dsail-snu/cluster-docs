@@ -100,7 +100,7 @@ SSH 말고도 브라우저로 클러스터를 쓰실 수 있습니다.
 ## 로그인 노드 사용 규칙 (중요)
 
 로그인 노드는 **모두가 공유하는 현관**입니다. 여기서 무거운 연산(학습, 대용량 전처리 등)을 돌리면 다른 사람의 접속과 편집까지 느려집니다.
-그래서 <!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits -->
+그래서 <!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 12개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits -->
 
 VSCode 접속, 코드 편집, 가벼운 디버깅은 이 한도 안에서 충분히 할 수 있습니다.
 학습, 추론 같은 **실제 연산은 반드시 `srun` 또는 `sbatch`로 컴퓨팅 노드에 제출**하세요. -> [Slurm 기초](slurm-basics.md)
@@ -143,7 +143,7 @@ sinfo                         # 노드 상태가 보이면 Slurm 정상
 squeue                        # 현재 큐
 qos                           # 내가 쓸 수 있는 QoS, 선점 관계, 팀 몫
 module avail 2>&1 | head      # 사용 가능한 소프트웨어 모듈
-usage disk                    # 내 디스크 사용량과 한도 (파일시스템별)
+usage storage                 # 내 스토리지 사용량과 한도 (파일시스템별)
 ```
 
 - `qos`에서 `▌`로 표시된 것이 내가 쓸 수 있는 QoS입니다. 기본 QoS와 함께 **본인 팀 QoS**가 보이는지 확인하세요. 보이지 않으면 관리자에게 문의하세요. -> [QoS 설명](../reference/slurm.md#qos)

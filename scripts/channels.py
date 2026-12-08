@@ -58,7 +58,7 @@ CALENDAR = re.compile(r"(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun) +)?\*-\*-\* +(\d{2}):(\
 REPORTS = {
     "usage": "누가 어떤 GPU를 쓰는지, 남은 GPU, {idle_job}",
     "weekly": "지난 한 주 사용자별 GPU 시간과 GPU 유휴 시간",
-    "disk": "사용자별, 공간별 디스크 사용량과 경고 수준 초과 사용자",
+    "disk": "사용자별, 공간별 스토리지 사용량과 경고 수준 초과 사용자",
 }
 
 

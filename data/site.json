@@ -500,7 +500,7 @@
           "usage": "usage gpu [OPTIONS] [JOB]"
         },
         {
-          "name": "disk",
+          "name": "storage",
           "options": [
             {
               "flags": [
@@ -571,7 +571,7 @@
           ],
           "summary": "your space and files against their limits, folders worth cleaning, scratch files due to go",
           "summary_ko": "내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일",
-          "usage": "usage disk [OPTIONS]"
+          "usage": "usage storage [OPTIONS]"
         },
         {
           "name": "io",
@@ -791,13 +791,13 @@
       ],
       "summary": "where you stand against every rule that warns, limits or cancels",
       "summary_ko": "규칙별 내 현황 (경고, 한도, 취소)",
-      "usage": "usage [gpu|disk|io|submit|login-node] [OPTIONS]"
+      "usage": "usage [gpu|storage|io|submit|login-node] [OPTIONS]"
     }
   },
   "commands_retired": {
-    "disk-usage": "usage disk",
+    "disk-usage": "usage storage",
     "gpu-usage": "usage gpu",
-    "scratch-space": "usage disk"
+    "scratch-space": "usage storage"
   },
   "commands_retired_pattern": "(?<![#\\w/.-])(scratch\\-space|disk\\-usage|gpu\\-usage)(?![\\w.-])",
   "dates": {
@@ -827,7 +827,12 @@
     "maintenance": "status"
   },
   "login": {
-    "cpus": 8,
+    "by_role": {
+      "deployer": {
+        "cpus": 24
+      }
+    },
+    "cpus": 12,
     "memory_gib": 64,
     "private_dirs": [
       "/tmp",
@@ -863,12 +868,13 @@
       4,
       8
     ],
-    "grace_days": 14,
+    "grace_days": 3,
     "idle_hours": 2,
     "interactive_team_qos": true,
     "leave_grace_days": 60,
     "max_submit_jobs": 500,
-    "shared_grace_days": 14,
+    "ports_closed": true,
+    "shared_grace_days": 3,
     "shared_stale_days": 60,
     "stale_days": 60,
     "strict_gpu_type": true,
@@ -878,26 +884,26 @@
   },
   "quota": {
     "/": {
-      "block_hard_tib": 0.02,
-      "block_warn_tib": 0.018,
-      "inode_hard": 58593,
-      "inode_warn": 52733
+      "block_hard_tib": 0.049,
+      "block_warn_tib": 0.044,
+      "inode_hard": 244140,
+      "inode_warn": 219726
     },
     "/home": {
       "block_hard_tib": 10.0,
       "block_warn_tib": 9.0,
-      "inode_hard": 30000000,
-      "inode_warn": 27000000
+      "inode_hard": 50000000,
+      "inode_warn": 45000000
     },
     "/scratch": {
       "block_hard_tib": 5.0,
       "block_warn_tib": 4.5,
-      "inode_hard": 15000000,
-      "inode_warn": 13500000
+      "inode_hard": 25000000,
+      "inode_warn": 22500000
     }
   },
   "report_titles": {
-    "disk": "디스크 사용 현황",
+    "disk": "스토리지 사용 현황",
     "usage": "GPU 사용 현황",
     "weekly": "주간 GPU 사용 현황"
   },
@@ -912,7 +918,6 @@
       "active": true,
       "anchor": "policy/rules/#gpu-idle",
       "check": "usage gpu",
-      "forbids": false,
       "id": "gpu-idle",
       "repeat_hours": 1.0,
       "title": "GPU 유휴 잡",
@@ -927,10 +932,9 @@
       "action": "notice, hold",
       "active": true,
       "anchor": "policy/rules/#disk",
-      "check": "usage disk",
-      "forbids": false,
+      "check": "usage storage",
       "id": "disk",
-      "title": "디스크 한도",
+      "title": "스토리지 한도",
       "values": {
         "cluster_user_warn_fraction": 0.9,
         "submit_holds_disk": true
@@ -940,13 +944,14 @@
       "action": "purge",
       "active": true,
       "anchor": "policy/rules/#scratch",
-      "check": "usage disk",
-      "forbids": false,
+      "check": "usage storage",
       "id": "scratch-purge",
       "repeat_hours": null,
       "title": "/scratch 정리",
       "values": {
-        "scratch_space_grace_days": 14,
+        "scratch_space_grace_days": 3,
+        "scratch_space_purge_above_fill": 0.8,
+        "scratch_space_purge_down_to_fill": 0.7,
         "scratch_space_stale_days": 60
       }
     },
@@ -955,12 +960,11 @@
       "active": true,
       "anchor": "policy/rules/#io",
       "check": "usage io",
-      "forbids": false,
       "id": "io-heavy",
       "repeat_hours": 1.0,
       "title": "공유 스토리지 I/O 과다 점유",
       "values": {
-        "io_cancel_spared_share": 0.05,
+        "io_cancel_spared_share": 0.066,
         "io_kept_editor_dirs": [
           "~/.vscode-server",
           "~/.vscode-server-insiders"
@@ -991,7 +995,8 @@
         "slurm_usage_report_io_cancel_window_hours": 3,
         "slurm_usage_report_io_end_processes": "report",
         "slurm_usage_report_io_minutes": 15,
-        "slurm_usage_report_io_share": 0.25
+        "slurm_usage_report_io_share": 0.33,
+        "slurm_usage_report_io_slow_nodes": 3
       }
     },
     {
@@ -999,7 +1004,6 @@
       "active": true,
       "anchor": "policy/rules/#login",
       "check": "usage login-node",
-      "forbids": false,
       "id": "login-limits",
       "title": "로그인 노드 한도",
       "values": {}
@@ -1009,7 +1013,6 @@
       "active": true,
       "anchor": "policy/rules/#ssh-rate",
       "check": "usage login-node",
-      "forbids": false,
       "id": "ssh-rate",
       "title": "SSH 접속 빈도",
       "values": {
@@ -1024,33 +1027,15 @@
     {
       "action": "notice",
       "active": true,
-      "admins_after_seconds": 86400,
+      "admins_after_seconds": 0,
       "admins_alerts": [],
       "after_seconds": 0,
       "alert": "ContainerOutsideSlurm",
       "anchor": "policy/rules/#containers",
       "check": "usage",
-      "forbids": true,
       "id": "container-outside-slurm",
       "repeat_hours": 24.0,
       "title": "컴퓨팅 노드의 Slurm 잡 밖 컨테이너",
-      "values": {
-        "container_storage_gc_unused_days": 14
-      }
-    },
-    {
-      "action": "notice",
-      "active": true,
-      "admins_after_seconds": 86400,
-      "admins_alerts": [],
-      "after_seconds": 0,
-      "alert": "ContainerOutsideSlurm",
-      "anchor": "policy/rules/#containers-login",
-      "check": "usage",
-      "forbids": false,
-      "id": "container-login-node",
-      "repeat_hours": 24.0,
-      "title": "로그인 노드의 Slurm 잡 밖 컨테이너",
       "values": {
         "container_storage_gc_unused_days": 14
       }
@@ -1064,27 +1049,39 @@
       "alert": "EgressTunnelRunning",
       "anchor": "policy/rules/#tunnel",
       "check": "usage",
-      "forbids": false,
       "id": "tunnel",
       "repeat_hours": 1.0,
       "title": "터널 프로그램",
-      "values": {}
-    },
-    {
-      "action": "notice",
-      "active": true,
-      "admins_after_seconds": 0,
-      "admins_alerts": [],
-      "after_seconds": 1800,
-      "alert": "EgressListenerExposed",
-      "anchor": "policy/rules/#exposed-port",
-      "check": "usage",
-      "forbids": false,
-      "id": "exposed-port",
-      "repeat_hours": 1.0,
-      "title": "외부 공개 포트",
       "values": {
-        "slurm_enable_ingress_policy": true
+        "egress_policy_mode": "reject",
+        "tunnel_programs": [
+          "cloudflared",
+          "ngrok",
+          "frpc",
+          "frps",
+          "bore",
+          "lt",
+          "localtunnel",
+          "chisel",
+          "zrok",
+          "rathole",
+          "gost",
+          "inlets",
+          "pagekite.py",
+          "tunnelto",
+          "tmole",
+          "loophole",
+          "playit",
+          "wstunnel",
+          "devtunnel",
+          "code tunnel",
+          "code-tunnel",
+          "zerotier-one",
+          "wireguard-go"
+        ],
+        "tunnel_programs_allowed": [
+          "tailscaled"
+        ]
       }
     },
     {
@@ -1103,7 +1100,6 @@
       "alert": "GpuProcessOutsideJob",
       "anchor": "policy/rules/#gpu-outside-job",
       "check": "usage",
-      "forbids": true,
       "id": "gpu-outside-job",
       "repeat_hours": 1.0,
       "title": "Slurm 잡 밖 GPU 프로세스",
@@ -1127,7 +1123,6 @@
       "alert": "EgressSshUserRejected",
       "anchor": "policy/rules/#outbound-ssh",
       "check": "usage",
-      "forbids": false,
       "id": "outbound-ssh",
       "repeat_hours": 1.0,
       "title": "외부 SSH 접속 빈도",
@@ -1137,11 +1132,24 @@
       }
     },
     {
+      "action": "notice",
+      "active": true,
+      "admins_after_seconds": null,
+      "admins_alerts": [],
+      "after_seconds": 600,
+      "alert": "GpuJobPerNodeCount",
+      "anchor": "policy/rules/#gpu-per-node",
+      "check": "usage",
+      "id": "gpu-per-node",
+      "repeat_hours": null,
+      "title": "노드당 GPU 수",
+      "values": {}
+    },
+    {
       "action": "refuse",
       "active": true,
       "anchor": "policy/rules/#submit",
       "check": "usage submit",
-      "forbids": false,
       "id": "queued-jobs",
       "title": "제출 잡 한도",
       "values": {}
@@ -1151,7 +1159,6 @@
       "active": true,
       "anchor": "policy/rules/#leave",
       "check": "usage submit",
-      "forbids": false,
       "id": "membership-end",
       "title": "소속 기간 종료",
       "values": {
@@ -1326,12 +1333,14 @@
     },
     {
       "not": [
-        "디스크 할당량"
+        "디스크 (?:한도|사용량|사용 현황|리포트|할당량|상한)",
+        "저장 공간",
+        "usage disk"
       ],
       "scope": [],
       "title_not": [],
-      "use": "디스크 한도",
-      "why": "The disk limit is a 한도 everywhere else (경고 수준과 한도); 할당량 is what a job is given."
+      "use": "스토리지",
+      "why": "The space people use, its limit (스토리지 한도), amounts and status message (owner, 2026-12-08); 공유 스토리지 is what they load together, 디스크 the hardware (a node's own disk, a RAID's). Its command is `usage storage`."
     },
     {
       "not": [
@@ -1633,8 +1642,8 @@
       ],
       "scope": [],
       "title_not": [],
-      "use": "디스크 한도",
-      "why": "The disk limit is 한도 (상한 is the GPU power cap's word)."
+      "use": "스토리지 한도",
+      "why": "The storage limit is 한도 (상한 is the GPU power cap's word)."
     },
     {
       "not": [
@@ -1748,21 +1757,11 @@
       "title_not": [
         "Slurm 밖 컨테이너",
         "(?<!Slurm )잡 밖 컨테이너",
-        "(?<!컴퓨팅 노드의 )(?<!로그인 노드의 )Slurm 잡 밖 컨테이너",
+        "(?<!컴퓨팅 노드의 )Slurm 잡 밖 컨테이너",
         "미관리 컨테이너"
       ],
       "use": "컴퓨팅 노드의 Slurm 잡 밖 컨테이너",
       "why": "A container someone started on a computing node outside a Slurm job, which is forbidden (owner 2026-12-05); the title says where, as the notice does, and Slurm 잡 밖 as the rule on a GPU process outside a job does."
-    },
-    {
-      "not": [],
-      "scope": [],
-      "title_not": [
-        "로그인 노드 밖 컨테이너",
-        "로그인 노드(?:의)? 컨테이너"
-      ],
-      "use": "로그인 노드의 Slurm 잡 밖 컨테이너",
-      "why": "A container someone left running on a login node (owner 2026-12-05); its owner is only told, where on a computing node it is forbidden. The two rules are named alike, each by where it holds."
     },
     {
       "not": [],
@@ -1778,21 +1777,21 @@
       "not": [],
       "scope": [],
       "title_not": [
-        "외부 노출 포트",
-        "열린 포트"
-      ],
-      "use": "외부 공개 포트",
-      "why": "A port a person's process listens on that the outside can reach; 공개 says who can reach it, 노출 read as an accident."
-    },
-    {
-      "not": [],
-      "scope": [],
-      "title_not": [
         "잡 없는 GPU 프로세스",
         "미할당 GPU 사용"
       ],
       "use": "Slurm 잡 밖 GPU 프로세스",
       "why": "A process holding a GPU in no Slurm job (owner 2026-12-04, the rule its owner is told of); the process is the thing the person stops, as 터널 프로그램."
+    },
+    {
+      "not": [],
+      "scope": [],
+      "title_not": [
+        "노드별 GPU 수",
+        "GPU 요청 크기"
+      ],
+      "use": "노드당 GPU 수",
+      "why": "The GPUs one job holds on one node, judged on Slurm's allocation against the site's counts (1, 2, 4 or 8); the user docs' word for the rule."
     },
     {
       "not": [],
@@ -1821,7 +1820,7 @@
       "scope": [],
       "title_not": [],
       "use": "I/O 점유율",
-      "why": "A person's or a job's share of the time a shared disk spent on reads and writes (owner 2026-12-03); 디스크 시간 was a word nobody knew, 디스크 사용량 is the space."
+      "why": "A person's or a job's share of the time a shared disk spent on reads and writes (owner 2026-12-03); 디스크 시간 was a word nobody knew, 스토리지 사용량 is the space."
     },
     {
       "not": [],
@@ -1867,10 +1866,10 @@
       "not": [],
       "scope": [],
       "title_not": [
-        "^(?::\\w+:\\s+)?디스크 (?:사용량|리포트)(?:$|\\s+[\\d{])"
+        "^(?::\\w+:\\s+)?스토리지 (?:사용량|리포트)(?:$|\\s+[\\d{])"
       ],
-      "use": "디스크 사용 현황",
-      "why": "The daily disk status message. 디스크 사용량 is the amount a person or a place uses, the message is the status of them all."
+      "use": "스토리지 사용 현황",
+      "why": "The daily storage status message. 스토리지 사용량 is the amount a person or a place uses, the message is the status of them all."
     },
     {
       "code": "PAST_TITLE",

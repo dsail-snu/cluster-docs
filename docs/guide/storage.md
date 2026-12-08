@@ -113,29 +113,29 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 ## 용량 한도와 정리
 
 <!-- BEGIN GENERATED: quota:section -->
-사람마다 아래 디스크 한도(용량과 파일 수)가 있습니다. **2026-12-09(수) 10:00부터** 한도에 도달하면 그 공간에 더 쓸 수 없고, 새 잡 제출도 보류됩니다. 사용량이 한도 아래로 내려가면 바로 풀립니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
+사람마다 아래 스토리지 한도(용량과 파일 수)가 있습니다. **2026-12-09(수) 10:00부터** 한도에 도달하면 그 공간에 더 쓸 수 없고, 새 잡 제출도 보류됩니다. 사용량이 한도 아래로 내려가면 바로 풀립니다. 한도의 90%에 이르면 Slack으로 미리 알려 드립니다.
 
 | 공간 | 용량 한도 | 파일 수 한도 |
 |---|---|---|
-| 로그인 노드의 `/` | 20 GiB | 58,593개 |
-| `/home` | 10 TiB | 3,000만개 |
-| `/scratch` | 5 TiB | 1,500만개 |
+| 로그인 노드의 `/` | 50 GiB | 244,140개 |
+| `/home` | 10 TiB | 5,000만개 |
+| `/scratch` | 5 TiB | 2,500만개 |
 
-- 파일 수 한도는 용량에 비례합니다(1 TiB당 300만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
+- 파일 수 한도는 용량에 비례합니다(1 TiB당 500만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
-- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:disk:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:disk:what -->.
-  전체는 Slack의 디스크 사용 현황(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)으로 봅니다.
+- 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:storage -->`usage storage`<!-- END GENERATED: command:usage:storage -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:storage:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:storage:what -->.
+  전체는 Slack의 스토리지 사용 현황(<!-- BEGIN GENERATED: reports:disk -->매일 09:00<!-- END GENERATED: reports:disk -->)으로 봅니다.
 
 ### `/scratch`: 빠른 작업 공간
 
 - 사람마다 `/scratch/<아이디>`가 있습니다. 높은 대역폭이 필요한 실험 데이터를 두는 **빠른 NVMe** 공간입니다.
   작업 중인 파일은 `/scratch`, 오래 둘 파일은 `/home`에 두세요. `/scratch` 바로 아래에는 새 폴더를 만들 수 없으니
   `/scratch/<아이디>` 안을 이용해 주세요.
-- <!-- BEGIN GENERATED: rule:scratch-purge -->**60일 동안 아무도 읽거나 쓰지 않은 파일**은 DM으로 알려 드리고 **14일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
+- <!-- BEGIN GENERATED: rule:scratch-purge -->사용률이 **80%**를 넘으면 **60일 동안 아무도 읽거나 쓰지 않은 파일**을 오래 쓰지 않은 것부터 DM으로 알려 드리고 **3일 뒤**에 정리합니다. 그사이 읽거나 쓴 파일은 남습니다.<!-- END GENERATED: rule:scratch-purge -->
 - 정리는 폴더 단위로 판단합니다. 안의 모든 것이 쓰이지 않은 폴더는 통째로 하나의 정리 대상이 되고, 무엇이라도 쓰이는 폴더는 지우지 않습니다.
   Git 저장소(`.git`), Python 환경(`pyvenv.cfg`, `conda-meta`), 색인이 있는 데이터셋처럼 표시 파일이 있는 폴더는 일부라도 쓰이는 동안 그 안의 어떤 것도 지우지 않습니다.
-- 지워질 파일과 날짜는 <!-- BEGIN GENERATED: command:usage:disk -->`usage disk`<!-- END GENERATED: command:usage:disk -->로 언제든 확인할 수 있습니다. 같은 목록이
+- 지워질 파일과 날짜는 <!-- BEGIN GENERATED: command:usage:storage -->`usage storage`<!-- END GENERATED: command:usage:storage -->로 언제든 확인할 수 있습니다. 같은 목록이
   `/scratch/<아이디>/.purge-list`에도 매일 갱신됩니다.
 - **다 쓴 중간 산출물과 오래된 체크포인트는 정리**해 주세요. 모두의 공용 작업 공간입니다.
 

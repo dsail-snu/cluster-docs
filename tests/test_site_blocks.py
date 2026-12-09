@@ -13,7 +13,8 @@ DATA = {
         {"flags": ["-a", "--all"], "metavar": "", "help": "everything"},
         {"flags": ["-u", "--user"], "metavar": "LOGIN", "help": "one person | theirs"}], "subcommands": [
         {"name": "part", "summary_ko": "한 부분", "options": [{"flags": ["--deep"], "metavar": "", "help": "deeper"}]}]}},
-    "policy": {"stale_days": 60, "grace_days": 14, "warn_fraction": 0.9, "interactive_team_qos": True},
+    "policy": {"stale_days": 60, "grace_days": 14, "warn_fraction": 0.9, "interactive_team_qos": True,
+               "inodes_per_tib": 3000000},
     "terms": [{"id": "idle_job", "use": "GPU 유휴 잡", "not": []}],
     "rules": [
         {"id": "gpu-idle", "title": "GPU 유휴 잡", "action": "notice, cancel", "check": "tool part",
@@ -40,7 +41,8 @@ DATA = {
          "anchor": "policy/rules/#outbound-ssh", "values": {"egress_policy_ssh_rate": "20/minute", "egress_policy_ssh_burst": 30}},
     ],
     "slurm": {"kill_wait_seconds": 30, "preempt_grace_seconds": 30, "sigkill_after_seconds": 60},
-    "quota": {"/data": {"block_hard_tib": 2.0, "block_warn_tib": 1.8, "inode_hard": 6000000, "inode_warn": 5400000}},
+    "quota": {"/data": {"block_hard_bytes": 2199023255552, "block_warn_bytes": 1979120929996, "inode_hard": 6000000,
+                        "inode_warn": 5400000}},
     "reports": {"usage": "hourly", "weekly": "Mon *-*-* 09:00:00", "disk": "*-*-* 08:30:00"},
 }  # fmt: skip
 
@@ -262,10 +264,11 @@ class Blocks(unittest.TestCase):
         self.assertIn("스토리지 한도는 없습니다", site_blocks.quota_section(none))
         self.assertIn("스토리지 사용 현황(매일 08:30)", site_blocks.quota_section(none))
         self.assertEqual(site_blocks.quota_each(none, "/scratch"), "\n")
-        q = {"/home": {"block_hard_tib": 10.0, "block_warn_tib": 9.0, "inode_hard": 30000000, "inode_warn": 27000000}}
+        q = {"/home": {"block_hard_bytes": 10995116277760, "block_warn_bytes": 9895604649984, "inode_hard": 30000000,
+                       "inode_warn": 27000000}}
         on = dict(DATA, quota=q, policy=dict(DATA["policy"], submit_holds_disk=True))
         text = site_blocks.quota_section(on)
-        self.assertIn("| `/home` | 10 TiB | 3,000만개 |", text)
+        self.assertIn("| `/home` | 10 TiB | 3,000만 개 |", text)
         self.assertIn("새 잡 제출도 보류", text)
         self.assertNotIn("보류", site_blocks.quota_section(dict(on, policy=dict(on["policy"], submit_holds_disk=False))))
         self.assertEqual(site_blocks.quota_each(on, "/home"), "한 사람에 10 TiB까지 쓰실 수 있고,\n")
@@ -275,11 +278,20 @@ class Blocks(unittest.TestCase):
         self.assertIn("**2026-12-09(수) 10:00부터** 한도에 도달하면", site_blocks.quota_section(timed), "the hour when the schedule gives one")
         self.assertIn("한도 아래로 내려가면 바로 풀립니다", site_blocks.quota_section(on))
         self.assertNotIn("부터", site_blocks.quota_section(dict(on, dates={})), "no day in the schedule: they hold")
-        small = {"/": {"block_hard_tib": 0.02, "block_warn_tib": 0.018, "inode_hard": 58593, "inode_warn": 52733}}
+        small = {"/": {"block_hard_bytes": 53687091200, "block_warn_bytes": 48318382080, "inode_hard": 250000, "inode_warn": 225000}}
         both = site_blocks.quota_section(dict(on, quota={**small, **q}))
-        self.assertIn("| 로그인 노드의 `/` | 20 GiB | 58,593개 |", both, "a path that does not say whose it is, and a size under 1 TB")
-        self.assertIn("1 TiB당 300만개", both, "the ratio is the largest filesystem's, not a rounded small one's")
-        self.assertEqual(site_blocks.body(dict(on, quota={**small, **q}), "quota:ratio"), "300만\n")
+        self.assertIn("| 로그인 노드의 `/` | 50 GiB | 25만 개 |", both, "a path that does not say whose it is, and a size under 1 TiB")
+        self.assertIn("1 TiB당 약 300만 개", both, "the site's ratio, not one read back from a limit")
+        self.assertEqual(site_blocks.body(dict(on, quota={**small, **q}), "quota:ratio"), "300만 개\n")
+        self.assertEqual(site_blocks.body(dict(on, quota=small), "quota:/:block_warn"), "45 GiB\n")
+
+    def test_sizes_and_counts_as_the_limits_are_set(self):
+        """2026-12-09: 50 GiB went through 0.049 TiB and tens of GiB; a 5 GiB limit read 0 GiB."""
+        self.assertEqual([site_blocks.size(n) for n in (5 * 1073741824, 45 * 1073741824, int(9 * 1099511627776), int(1099511627776 * 4.5), 1536)],
+                         ["5 GiB", "45 GiB", "9 TiB", "4.5 TiB", "1.5 KiB"])
+        self.assertEqual([site_blocks.count(n) for n in (244140, 250000, 9999, 50000000)],
+                         ["244,140개", "25만 개", "9,999개", "5,000만 개"])
+        self.assertEqual(site_blocks.count(80, "번"), "80번")
 
     def test_the_bot_as_the_cluster_runs_it(self):
         bot = {"command": "/c", "subcommands": [{"name": n, "help": n} for n in ("unban", "leave", "data", "help")]}
@@ -352,7 +364,7 @@ class Blocks(unittest.TestCase):
     def test_the_login_limits_as_a_sentence(self):
         data = dict(DATA, login={"cpus": 8, "memory_gib": 64, "tasks": 4096})
         self.assertEqual(site_blocks.login_limits(data),
-                         "로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.\n")
+                         "로그인 노드에서는 한 사람이 CPU 8개, 메모리 64 GiB, 프로세스 4,096개까지 쓸 수 있습니다.\n")
         self.assertIn("걸려 있지 않습니다", site_blocks.login_limits(dict(DATA, login={})))
 
     def test_the_shared_model_cache_is_read_by_name_never_as_hf_hub_cache(self):
@@ -372,8 +384,8 @@ class Blocks(unittest.TestCase):
                "<!-- BEGIN GENERATED: quota:ratio --><!-- END GENERATED: quota:ratio -->"  # fmt: skip
         out = site_blocks.fill(page, DATA)
         self.assertIn("-->2 TiB<!--", out)
-        self.assertIn("-->600만<!--", out)
-        self.assertIn("-->300만<!--", out)
+        self.assertIn("-->600만 개<!--", out)
+        self.assertIn("-->300만 개<!--", out)
 
     def test_policy_values(self):
         page = "<!-- BEGIN GENERATED: policy:warn_percent -->\n<!-- END GENERATED: policy:warn_percent -->"

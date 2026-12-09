@@ -117,11 +117,11 @@ scp -P <SSH 포트> file.tar.gz <아이디>@<로그인 주소>:/scratch/<아이�
 
 | 공간 | 용량 한도 | 파일 수 한도 |
 |---|---|---|
-| 로그인 노드의 `/` | 50 GiB | 244,140개 |
-| `/home` | 10 TiB | 5,000만개 |
-| `/scratch` | 5 TiB | 2,500만개 |
+| 로그인 노드의 `/` | 50 GiB | 25만 개 |
+| `/home` | 10 TiB | 5,000만 개 |
+| `/scratch` | 5 TiB | 2,500만 개 |
 
-- 파일 수 한도는 용량에 비례합니다(1 TiB당 500만개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
+- 파일 수 한도는 용량에 비례합니다(1 TiB당 약 500만 개). 작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.
 <!-- END GENERATED: quota:section -->
 
 - 내 사용량은 `du`로 직접 세지 말고 <!-- BEGIN GENERATED: command:usage:storage -->`usage storage`<!-- END GENERATED: command:usage:storage -->로 확인하세요: <!-- BEGIN GENERATED: command:usage:storage:what -->내 용량과 파일 수, 경고 수준과 한도, 정리 후보 폴더, 정리 예정 /scratch 파일<!-- END GENERATED: command:usage:storage:what -->.

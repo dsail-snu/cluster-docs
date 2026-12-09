@@ -35,8 +35,8 @@ Generators:
   time:NAME       a day and an hour of the schedule (site.json times): 2026-12-09(수) 10:00
   window:NAME     a window of the schedule (site.json windows): 2026-12-09(수) 02:00부터
                   03:00까지; window:NAME:start, :end one edge of it: 2026-12-09(수) 02:00
-  quota:MOUNT:F   a limit of the filesystem at MOUNT: block_hard, block_warn (TB),
-                  inode_hard, inode_warn (a count); quota:ratio, files per TB
+  quota:MOUNT:F   a limit of the filesystem at MOUNT: block_hard, block_warn (10 TiB),
+                  inode_hard, inode_warn (5,000만 개); quota:ratio, the files a TiB allows
   term:ID         the glossary's one word for the entry ID (site.json terms, deepops'
                   terms_ko.yml): term:idle_job, a job whose allocated GPUs all sat idle
   rule:ID         the rule ID of the cluster's rule register (site.json rules, deepops'
@@ -95,7 +95,7 @@ Generators:
                   that each person has their own /tmp and /var/tmp on a login node, from
                   the maintenance window that turns them on, or nothing
   login:limits:parts
-                  the same limits alone, as a notice lists them: CPU 8개, 메모리 64 GB
+                  the same limits alone, as a notice lists them: CPU 8개, 메모리 64 GiB
   bot:command     the cluster bot's slash command
   bot:subcommands the cluster bot's slash command and subcommands as a table, with their
                   Korean help
@@ -283,14 +283,14 @@ def ssh_rate_rule(data):
     if not r["active"]:
         return "새 SSH 접속의 빈도에 따로 한도는 없습니다.\n"
     v = r["values"]
-    warn = count(round(v["cluster_user_warn_fraction"] * v["ssh_rate_refuse_sessions"]))
-    text = (f"한 사람이 **{v['ssh_rate_window_minutes']}분 동안 새 SSH 접속을 {count(v['ssh_rate_refuse_sessions'])}번** "
+    warn = count(v["cluster_user_warn_fraction"] * v["ssh_rate_refuse_sessions"], "번")
+    text = (f"한 사람이 **{v['ssh_rate_window_minutes']}분 동안 새 SSH 접속을 {count(v['ssh_rate_refuse_sessions'], '번')}** "
             "넘게 열면")
     if v["ssh_rate_mode"] != "refuse":
         return text + " DM으로 알려 드립니다.\n"
     return (text + f" 새 접속이 **{v['ssh_rate_block_minutes']}분 동안 차단**됩니다. 차단 중에 계속 시도하면 "
             f"최대 {v['ssh_rate_block_max_minutes']}분까지 늘어납니다. 열려 있는 접속은 유지됩니다. "
-            f"{warn}번이 되면 DM으로 미리 알려 드립니다.\n")
+            f"{warn}이 되면 DM으로 미리 알려 드립니다.\n")
 
 
 def queued_rule(data):
@@ -518,9 +518,12 @@ def window(span):
     return f"{day(d1)} {h1}부터 {h2 if d1 == d2 else moment(span['end'])}까지"
 
 
-def count(n):
-    """A file count as Korean writes it: 30000000 -> 3,000만."""
-    return f"{n // 10000:,}만" if n % 10000 == 0 and n >= 10000 else f"{n:,}"
+def count(n, unit="개"):
+    """N of UNIT as Korean writes a count, deepops' cluster_tools.render.count too (the bot's
+    messages): a round figure in 만, spaced from its unit (5,000만 개, 25만 개), any other
+    with commas (244,140개)."""
+    n = int(round(n))
+    return f"{n // 10000:,}만 {unit}" if n >= 10000 and n % 10000 == 0 else f"{n:,}{unit}"
 
 
 PORTAL_ADDRESS = "포털 주소는 계정을 받을 때 함께 알려 드립니다."
@@ -619,8 +622,8 @@ def login_parts(data):
     limits = data.get("login") or {}
     return [f"{label} {fmt(limits[key])}" for key, label, fmt in (
         ("cpus", "CPU", lambda n: f"{n}개"),
-        ("memory_gib", "메모리", lambda n: f"{n} GB"),
-        ("tasks", "프로세스", lambda n: f"{count(n)}개"),
+        ("memory_gib", "메모리", lambda n: f"{n} GiB"),
+        ("tasks", "프로세스", count),
     ) if key in limits]  # fmt: skip
 
 
@@ -675,10 +678,15 @@ def report_when(data, name):
     return channels.when(data["reports"][name])
 
 
-def _tb(tib):
-    """A size the site gives in TiB, in the binary units the limits are set and `usage storage`
-    counts in: 10 TiB, and under one, 20 GiB."""
-    return f"{tib:g} TiB" if tib >= 1 else f"{round(tib * 1024, -1):g} GiB"
+def size(nbytes):
+    """NBYTES in the binary units the limits are set and `usage storage` counts in, to two
+    decimals: 10 TiB, 4.5 TiB, 50 GiB, 45 GiB."""
+    n, unit = float(nbytes), "B"
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024 or unit == "TiB":
+            break
+        n /= 1024
+    return f"{round(n, 2):g} {unit}"
 
 
 # How a counted filesystem is named where its path alone does not say whose it is.
@@ -689,10 +697,10 @@ def _place(mount):
     return QUOTA_PLACES.get(mount, f"`{mount}`")
 
 
-def _per_tb(data):
-    """Files per TB of the largest counted filesystem (the smaller ones' round figures hide it)."""
-    q = max(data["quota"].values(), key=lambda v: v["block_hard_tib"])
-    return count(round(q["inode_hard"] / q["block_hard_tib"]))
+def _per_tib(data):
+    """The files a TiB of a limit allows where it names no count of its own (site.json
+    policy inodes_per_tib, deepops' disk_quota_inodes_per_tib)."""
+    return count(data["policy"]["inodes_per_tib"])
 
 
 def since(data, name):
@@ -715,14 +723,14 @@ def quota_section(data):
     start = since(data, "limits_from")
     start = f"**{start}부터** " if start else ""
     at = "더 쓸 수 없고, 새 잡 제출도 보류됩니다" if p.get("submit_holds_disk") else "더 쓸 수 없습니다"
-    rows = [(_place(m), f"{_tb(v['block_hard_tib'])} | {count(v['inode_hard'])}개") for m, v in q.items()]
+    rows = [(_place(m), f"{size(v['block_hard_bytes'])} | {count(v['inode_hard'])}") for m, v in q.items()]
     return (
         f"사람마다 아래 스토리지 한도(용량과 파일 수)가 있습니다. {start}한도에 도달하면 그 공간에 {at}. "
         "사용량이 한도 아래로 내려가면 바로 풀립니다. "
         f"한도의 {round(p['warn_fraction'] * 100)}%에 이르면 Slack으로 미리 알려 드립니다.\n\n"
         + "| 공간 | 용량 한도 | 파일 수 한도 |\n|---|---|---|\n"
         + "".join(f"| {a} | {b} |\n" for a, b in rows)
-        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TiB당 {_per_tb(data)}개). "
+        + f"\n- 파일 수 한도는 용량에 비례합니다(1 TiB당 약 {_per_tib(data)}). "
         "작은 파일 수천만 개는 파일 서버의 모든 사용자를 느리게 하니 묶음 포맷(tar, WebDataset, HDF5, Arrow 등)을 써 주세요.\n"
     )
 
@@ -730,7 +738,7 @@ def quota_section(data):
 def quota_each(data, mount):
     """One filesystem's per-person limit as the start of a sentence, or nothing."""
     q = data["quota"].get(mount)
-    return f"한 사람에 {_tb(q['block_hard_tib'])}까지 쓰실 수 있고,\n" if q else "\n"
+    return f"한 사람에 {size(q['block_hard_bytes'])}까지 쓰실 수 있고,\n" if q else "\n"
 
 
 def bot(data, name):
@@ -773,11 +781,11 @@ def bot(data, name):
 
 def quota(data, arg):
     if arg == "ratio":
-        return _per_tb(data) + "\n"
+        return _per_tib(data) + "\n"
     mount, _, field = arg.rpartition(":")
     q = data["quota"][mount]
     if field.startswith("block"):
-        return _tb(q[field + "_tib"]) + "\n"
+        return size(q[field + "_bytes"]) + "\n"
     return count(q[field]) + "\n"
 
 

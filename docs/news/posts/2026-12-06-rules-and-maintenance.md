@@ -25,7 +25,7 @@ pin_until: 2027-02-04
   - `/home/data`를 쓰지 않는 잡: 영향 없음
   - 2026-12-05(토)로 알린 `/home` 점검과 클러스터 일시 중단: 취소
 - **<!-- BEGIN GENERATED: time:limits_from -->2026-12-09(수) 10:00<!-- END GENERATED: time:limits_from -->부터**
-  - 스토리지 한도 시행: `/home` <!-- BEGIN GENERATED: quota:/home:block_hard -->10 TiB<!-- END GENERATED: quota:/home:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/home:inode_hard -->5,000만<!-- END GENERATED: quota:/home:inode_hard --> 개), `/scratch` <!-- BEGIN GENERATED: quota:/scratch:block_hard -->5 TiB<!-- END GENERATED: quota:/scratch:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/scratch:inode_hard -->2,500만<!-- END GENERATED: quota:/scratch:inode_hard --> 개), 로그인 노드 `/` <!-- BEGIN GENERATED: quota:/:block_hard -->50 GiB<!-- END GENERATED: quota:/:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/:inode_hard -->244,140<!-- END GENERATED: quota:/:inode_hard -->개)
+  - 스토리지 한도 시행: `/home` <!-- BEGIN GENERATED: quota:/home:block_hard -->10 TiB<!-- END GENERATED: quota:/home:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/home:inode_hard -->5,000만 개<!-- END GENERATED: quota:/home:inode_hard -->), `/scratch` <!-- BEGIN GENERATED: quota:/scratch:block_hard -->5 TiB<!-- END GENERATED: quota:/scratch:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/scratch:inode_hard -->2,500만 개<!-- END GENERATED: quota:/scratch:inode_hard -->), 로그인 노드 `/` <!-- BEGIN GENERATED: quota:/:block_hard -->50 GiB<!-- END GENERATED: quota:/:block_hard -->(파일 <!-- BEGIN GENERATED: quota:/:inode_hard -->25만 개<!-- END GENERATED: quota:/:inode_hard -->)
   - 한도에 이른 사용자: 쓰기 거부, 새 잡 제출 보류 (한도 아래로 내려가면 해제)
   - 내 사용량: <!-- BEGIN GENERATED: command:usage:storage -->`usage storage`<!-- END GENERATED: command:usage:storage -->
 

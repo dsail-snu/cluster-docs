@@ -42,7 +42,7 @@ def typed_forms(data):
             # each figure as the sentence writes it: "1.3 GB/s", "1,600번"
             forms |= set(re.findall(r"[\d.,]+ GB/s|[\d,]+번", site_blocks.storage(data, mount, kind)))
     for q in data.get("quota", {}).values():
-        forms |= {f"{q['block_hard_tib']:g} TB", f"{q['block_warn_tib']:g} TB"}
+        forms |= {site_blocks.size(q["block_hard_bytes"]), site_blocks.size(q["block_warn_bytes"])}
         forms |= {site_blocks.count(q["inode_hard"]), site_blocks.count(q["inode_warn"])}
     return forms
 

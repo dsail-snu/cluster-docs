@@ -31,7 +31,7 @@ srun --jobid=<JOBID> --overlap --pty bash -i
 
 ### 로그인 노드가 느리거나 내 프로세스가 죽어요
 
-<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 12개, 메모리 64 GB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업이 이 한도에 걸린 것이니,
+<!-- BEGIN GENERATED: login:limits -->로그인 노드에서는 한 사람이 CPU 12개, 메모리 64 GiB, 프로세스 4,096개까지 쓸 수 있습니다.<!-- END GENERATED: login:limits --> 무거운 작업이 이 한도에 걸린 것이니,
 **연산은 Slurm으로 컴퓨팅 노드에 제출**하세요. -> [첫 잡 실행하기](../start/first-job.md)
 
 ## 잡이 실행되지 않을 때 (Pending) { #잡이-안-돌-때-pending }

@@ -870,6 +870,7 @@
     ],
     "grace_days": 3,
     "idle_hours": 2,
+    "inodes_per_tib": 5000000,
     "interactive_team_qos": true,
     "leave_grace_days": 60,
     "max_submit_jobs": 500,
@@ -884,20 +885,20 @@
   },
   "quota": {
     "/": {
-      "block_hard_tib": 0.049,
-      "block_warn_tib": 0.044,
-      "inode_hard": 244140,
-      "inode_warn": 219726
+      "block_hard_bytes": 53687091200,
+      "block_warn_bytes": 48318382080,
+      "inode_hard": 250000,
+      "inode_warn": 225000
     },
     "/home": {
-      "block_hard_tib": 10.0,
-      "block_warn_tib": 9.0,
+      "block_hard_bytes": 10995116277760,
+      "block_warn_bytes": 9895604649984,
       "inode_hard": 50000000,
       "inode_warn": 45000000
     },
     "/scratch": {
-      "block_hard_tib": 5.0,
-      "block_warn_tib": 4.5,
+      "block_hard_bytes": 5497558138880,
+      "block_warn_bytes": 4947802324992,
       "inode_hard": 25000000,
       "inode_warn": 22500000
     }

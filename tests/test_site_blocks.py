@@ -26,7 +26,8 @@ DATA = {
         {"id": "ssh-rate", "title": "SSH 접속 빈도", "action": "notice, refuse", "check": "tool", "active": True,
          "anchor": "policy/rules/#ssh-rate",
          "values": {"ssh_rate_refuse_sessions": 100, "ssh_rate_window_minutes": 10, "ssh_rate_block_minutes": 10,
-                    "ssh_rate_block_max_minutes": 60, "ssh_rate_mode": "refuse", "cluster_user_warn_fraction": 0.9}},
+                    "ssh_rate_block_max_minutes": 60, "ssh_rate_mode": "refuse", "cluster_user_warn_fraction": 0.9,
+                    "ssh_rate_warn_sessions": 90}},
         {"id": "queued-jobs", "title": "제출 잡 한도", "action": "refuse", "check": "tool", "active": True,
          "anchor": "policy/rules/#submit", "values": {}},
         {"id": "io-heavy", "title": "공유 스토리지 I/O 과다 점유", "action": "notice, cancel", "check": "tool", "active": True,
@@ -126,6 +127,8 @@ class Blocks(unittest.TestCase):
         figures = ("share", "nodes", "over", "slow", "mean", "spared", "window", "notice", "cancel", "lead")
         self.assertEqual([site_blocks.body(DATA, f"rule:io-heavy:{f}") for f in figures],
                          ["25%\n", "1대\n", "15분\n", "0.1초\n", "5분\n", "5%\n", "3시간\n", "30분\n", "1시간\n", "30분\n"])  # fmt: skip
+        site = self.ruled("io-heavy", io_cancel_spared_share=0.066)
+        self.assertEqual(site_blocks.body(site, "rule:io-heavy:spared"), "6.6%\n", "2026-12-09: never 7% for 6.6%")
         off = self.ruled("io-heavy", slurm_usage_report_io_cancel_after_hours=0)
         self.assertIn("과다 점유가 **15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("취소", site_blocks.body(off, "rule:io-heavy"))

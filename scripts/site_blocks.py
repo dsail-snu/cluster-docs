@@ -283,7 +283,7 @@ def ssh_rate_rule(data):
     if not r["active"]:
         return "새 SSH 접속의 빈도에 따로 한도는 없습니다.\n"
     v = r["values"]
-    warn = count(v["cluster_user_warn_fraction"] * v["ssh_rate_refuse_sessions"], "번")
+    warn = count(v["ssh_rate_warn_sessions"], "번")  # the gate's own (deepops cluster_tools.ssh_rate)
     text = (f"한 사람이 **{v['ssh_rate_window_minutes']}분 동안 새 SSH 접속을 {count(v['ssh_rate_refuse_sessions'], '번')}** "
             "넘게 열면")
     if v["ssh_rate_mode"] != "refuse":
@@ -303,7 +303,8 @@ def queued_rule(data):
 
 
 def _percent(fraction):
-    return f"{round(fraction * 100)}%"
+    """FRACTION as a percentage, to one decimal where it is not whole: 25%, 6.6%."""
+    return f"{round(fraction * 100, 1):g}%"
 
 
 def idle_figures(data):

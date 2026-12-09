@@ -1202,7 +1202,7 @@
     "menu": [
       "Grafana"
     ],
-    "overview": "클러스터",
+    "overview": "Overview",
     "portal": true,
     "portal_files": [
       "/home"

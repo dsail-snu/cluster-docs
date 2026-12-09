@@ -2,7 +2,7 @@
 
 지금 클러스터가 얼마나 바쁜지, 내 잡이 GPU를 잘 쓰고 있는지 확인하는 방법입니다.
 
-노드, GPU 타입, 파티션, QoS 같은 클러스터 구성은 늘 현재 값을 보여 주는 `sq`, `qos`, `sinfo`로 확인하세요. <!-- BEGIN GENERATED: service:overview -->한눈에 보는 개요는 **웹 포털에 로그인한 뒤** 상단 메뉴의 **클러스터** 페이지에서 보실 수 있습니다. 포털 주소는 계정을 받을 때 함께 알려 드립니다.<!-- END GENERATED: service:overview -->
+노드, GPU 타입, 파티션, QoS 같은 클러스터 구성은 늘 현재 값을 보여 주는 `sq`, `qos`, `sinfo`로 확인하세요. <!-- BEGIN GENERATED: service:overview -->한눈에 보는 개요는 **웹 포털에 로그인한 뒤** 상단 메뉴의 **Overview** 페이지에서 보실 수 있습니다. 포털 주소는 계정을 받을 때 함께 알려 드립니다.<!-- END GENERATED: service:overview -->
 
 ## 자원 현황 한눈에 보기: `sq`
 

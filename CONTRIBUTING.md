@@ -125,8 +125,9 @@ Slack에는 끝에 "궁금한 점은 (질문 채널)에 편하게 남겨 주세�
 
 `snippets/` 아래 파일은 여러 페이지가 `--8<-- "파일.md"`로 불러옵니다 (예: 잡 제출 규칙은 사용 규정과
 AI 에이전트 규칙 두 곳에 나옵니다). 같은 내용을 두 번 쓰지 말고 조각을 고치세요.
-`docs/policy/ai-agents.md`는 `scripts/agent_rules.py`가 에이전트용 단일 파일(`agents/AGENTS.md`)로
-내보내고, 클러스터가 그 파일을 에이전트 지침으로 설치합니다.
+에이전트가 받는 규칙은 `snippets/agent-prompt.md` 하나입니다. `scripts/agent_rules.py`가 그 파일을 에이전트용 단일
+파일(`agents/AGENTS.md`)로 내보내고, 클러스터가 그 파일을 에이전트 지침으로 설치합니다. `docs/policy/ai-agents.md`는
+사람이 읽는 페이지로, 규칙의 이유와 넣는 방법을 적고 규칙 전문을 생성 블록(`agents:prompt`)으로 보여 줍니다.
 
 ## 확인
 

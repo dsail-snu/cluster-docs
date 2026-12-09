@@ -61,19 +61,17 @@ def texts():
 
 def titles(rel, lines):
     """[(line number, title)] of the title positions of a Markdown file."""
-    out, fence = [], False
+    out = []
     front = lines[:1] == ["---"]
     end = lines.index("---", 1) if front and "---" in lines[1:] else -1
+    code = site_blocks.in_code(lines)
     for i, line in enumerate(lines):
         if 0 < i < end:
             m = re.match(r"(title|table|bookmark):\s*(.*)", line)
             if m:
                 out.append((i + 1, m.group(2).split("|")[1].strip() if m.group(1) == "bookmark" else m.group(2)))
             continue
-        if re.match(r"\s*(```|~~~)", line):
-            fence = not fence
-            continue
-        if fence:
+        if code[i]:  # a fence or a code block (site_blocks.in_code: a longer fence holds a shorter one)
             continue
         m = (re.match(r"\s*#{1,6}\s+(.*)", line) or re.match(r"\s*(?:[-*]\s+)?\*\*([^*]+)\*\*\s*:?\s*$", line)
              or re.match(r"\s*[-*]\s+\*\*([^*]+)\*\*\s*:", line))  # fmt: skip

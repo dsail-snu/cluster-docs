@@ -4,13 +4,15 @@ other pages none; the Slack messages part their sections in one place too, deepo
 cluster_tools.rich.dividers). The front matter's own `---` and code are left alone."""
 
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import site_blocks  # noqa: E402
 # A thematic break (CommonMark): three or more -, * or _ alone on a line, spaces between.
 RULE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
-FENCE = re.compile(r"^ *(```|~~~)")
 
 
 def rules(text):
@@ -19,20 +21,16 @@ def rules(text):
     start = 0
     if lines and lines[0] == "---":
         start = lines.index("---", 1) + 1
-    found, fence = [], None
-    for n, line in enumerate(lines[start:], start + 1):
-        m = FENCE.match(line)
-        if m:
-            fence = None if fence == m.group(1) else fence or m.group(1)
-            continue
-        if fence is None and RULE.match(line):
-            found.append(n)
-    return found
+    body = lines[start:]
+    return [n for n, (line, code) in enumerate(zip(body, site_blocks.in_code(body)), start + 1)
+            if not code and RULE.match(line)]  # fmt: skip
 
 
 class Layout(unittest.TestCase):
     def test_the_rule_reader(self):
         self.assertEqual(rules("---\na: 1\n---\n# t\n\n---\n\n## b\n```\n---\n```\n* * *\n"), [6, 12])
+        # A longer fence holds a shorter one: the agent rules' bash example inside their block.
+        self.assertEqual(rules("````md\n```bash\n---\n```\n---\n````\n---\n"), [7])
 
     def test_no_page_parts_its_sections_with_a_rule(self):
         for path in sorted([*(ROOT / "docs").rglob("*.md"), *(ROOT / "slack").rglob("*.md")]):

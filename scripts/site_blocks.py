@@ -22,6 +22,12 @@ Generators:
                   page names one only through this, so it never names a command the cluster
                   does not have
   command:CMD:what, command:CMD:SUB:what  what it shows, its Korean summary
+  agents:prompt   the agent rules as agents get them (scripts/agent_rules.py prompt:
+                  snippets/agent-prompt.md published), in one code block for the people's
+                  page to show and copy; its links as written (the export makes them
+                  absolute: the site's address stays out of the repository)
+  commands:json   the cluster commands that print --json (theirs or a subcommand's), as
+                  code: the agent rules send agents to it
   policy:FIELD    one value of site.json policy; warn_percent is warn_fraction as a percent;
                   gpus_per_node the allowed GPUs per node as a list (1, 2, 4, 8); ports
                   whether outside reaches a port opened here, and how to reach a server
@@ -865,6 +871,52 @@ def models(data):
             "관리자에게 요청하세요.\n")
 
 
+FENCE_RUN = re.compile(r"^(`{3,}|~{3,})", re.M)
+FENCE_LINE = re.compile(r"^\s*(`{3,}|~{3,})")
+
+
+def in_code(lines):
+    """[bool] for LINES: whether each is a fence line or inside a code block. A block ends
+    only at a fence of its own character at least as long (CommonMark), so the agent rules
+    shown in a four-backtick block keep their bash example inside it. The one reading of
+    fences for every check of the pages."""
+    out, open_ = [], None
+    for line in lines:
+        m = FENCE_LINE.match(line)
+        if m and open_ is None:
+            open_ = m.group(1)
+            out.append(True)
+        elif m and m.group(1)[0] == open_[0] and len(m.group(1)) >= len(open_) and not line.strip()[len(m.group(1)):]:
+            open_ = None
+            out.append(True)
+        else:
+            out.append(open_ is not None)
+    return out
+
+
+def agents_prompt():
+    """The agent rules as agents get them, links as written, in a code block fenced longer
+    than any fence inside them (the rules hold a bash example)."""
+    import agent_rules  # the export's reader; it reads this module too
+
+    text = agent_rules.prompt(absolute=False)
+    longest = max((len(m.group(1)) for m in FENCE_RUN.finditer(text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}markdown\n{text.rstrip(chr(10))}\n{fence}\n"
+
+
+def json_commands(data):
+    """The cluster commands with a --json option, on themselves or a subcommand."""
+
+    def has(e):
+        return any("--json" in o["flags"] for o in e.get("options") or [])
+
+    names = [c for c, e in sorted(data["commands"].items()) if has(e) or any(has(s) for s in e.get("subcommands") or [])]
+    if not names:
+        raise SystemExit("commands:json: no cluster command prints --json (site.json commands)")
+    return ", ".join(f"`{c}`" for c in names)
+
+
 def body(data, name):
     kind, _, arg = name.partition(":")
     if name == "quota:section":
@@ -943,6 +995,10 @@ def body(data, name):
         return report_when(data, arg) + "\n"
     if name == "commands:table":
         return commands_table(data)
+    if name == "commands:json":
+        return json_commands(data) + "\n"
+    if name == "agents:prompt":
+        return agents_prompt()
     if name == "chat:channels":
         import channels  # the guides' sources; it reads this module too
 

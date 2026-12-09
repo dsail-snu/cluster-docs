@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Export docs/policy/ai-agents.md as one self-contained Markdown file for AI agents.
+"""Export the agent rules (snippets/agent-prompt.md) as one self-contained Markdown file.
 
-The page is the single source of the agent rules. Agents cannot follow site links or
-render snippet includes, so this resolves `--8<--` includes from snippets/, turns
-admonitions into plain quotes and makes every link absolute. CI publishes the result
-on the site (agents/AGENTS.md); the cluster installs it into each agent's system-wide
-instruction channel. Standard library only.
+The prompt is the only text of the agent rules, for agents (the AGENTS.md convention: a
+README for people, AGENTS.md for agents; owner 2026-11-27); docs/policy/ai-agents.md is
+the people's page, which says why and how and shows this same export in a code block
+(site_blocks agents:prompt). The rule snippets (job, GPU session, I/O) are one text,
+included both here and in the people's pages. Agents cannot follow site links or render
+snippet includes, so this resolves `--8<--` includes from snippets/, turns admonitions
+into plain quotes and makes every link absolute, as written for the people's page (PAGE).
+CI publishes the result on the site (agents/AGENTS.md); the cluster installs it into each
+agent's system-wide instruction channel. Standard library only.
 """
 import argparse
 import re
@@ -17,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_blocks  # noqa: E402
 from siteurls import ROOT, absolute_links, site_url  # noqa: E402
 
-PAGE = "policy/ai-agents.md"
+PAGE = "policy/ai-agents.md"  # the people's page: where the prompt is shown, its links' base
+PROMPT = "snippets/agent-prompt.md"
 SNIPPET = re.compile(r'^--8<-- "([^"]+)"[ \t]*$', re.M)
 ADMONITION = re.compile(r'^!!! \w+(?: "([^"]*)")?\n((?:    .*\n|\n(?=    ))+)', re.M)
 MARKER = "<!-- cluster-agent-rules -->"
@@ -43,10 +48,10 @@ def plain_admonitions(text):
 
 
 def sources(root=ROOT):
-    """The files the export is made of: the page and every snippet it includes."""
+    """The files the export is made of: the prompt and every snippet it includes."""
     used = []
-    include((root / "docs" / PAGE).read_text(), root, used)
-    return [root / "docs" / PAGE, *dict.fromkeys(used)]
+    include((root / PROMPT).read_text(), root, used)
+    return [root / PROMPT, *dict.fromkeys(used)]
 
 
 def revision(root=ROOT):
@@ -57,19 +62,26 @@ def revision(root=ROOT):
                           capture_output=True, text=True).stdout.strip()
 
 
-def published(text, root, page):
+def published(text, root, page, absolute=True):
     """A page's text as an export hands it out: snippets included, generated blocks as
     their values (site_blocks.plain), admonitions as quotes, links absolute. The one
-    reading for every export (this file and llms-full.txt)."""
-    return absolute_links(plain_admonitions(site_blocks.plain(include(text, root))), site_url(root), page)
+    reading for every export (this file and llms-full.txt). ABSOLUTE false keeps the links
+    as written, for a page in the repository: the site's address is a site fact kept out
+    of committed text."""
+    text = plain_admonitions(site_blocks.plain(include(text, root)))
+    return absolute_links(text, site_url(root), page) if absolute else text
+
+
+def prompt(root=ROOT, absolute=True):
+    """The agent rules as agents get them: the prompt, published from the people's page
+    (PAGE), whose code block shows it with its links as written (ABSOLUTE false)."""
+    return published((root / PROMPT).read_text(), root, PAGE, absolute)
 
 
 def export(root=ROOT, revision=""):
-    base = site_url(root)
-    text = published((root / "docs" / PAGE).read_text(), root, PAGE)
-    source = base + PAGE.removesuffix(".md") + "/"
+    source = site_url(root) + PAGE.removesuffix(".md") + "/"
     stamp = f" ({revision})" if revision else ""
-    return f"{MARKER}\n<!-- Generated from {source}{stamp}. Edit the page, not this file. -->\n\n{text}"
+    return f"{MARKER}\n<!-- Generated from {source}{stamp}. Edit {PROMPT}, not this file. -->\n\n{prompt(root)}"
 
 
 def main():

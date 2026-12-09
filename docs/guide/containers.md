@@ -106,19 +106,16 @@ Enroot 표기는 `<레지스트리>#<이미지>:<태그>` 입니다. 레지스�
 
 ### 방법 1: Enroot CLI로 import
 
-**컴퓨팅 노드 위에서**(인터랙티브 잡 안에서) 수행합니다. 이미지를 받는 데는 GPU가 필요 없으니 CPU 전용 잡으로 받으세요.
+로그인 노드에서 받고, 잠깐 열어 확인할 수 있습니다.
 
 ```bash
-# 1) CPU 전용 인터랙티브 셸 확보 (GPU를 잡지 않습니다)
-srun --cpus-per-task=4 --time=01:00:00 --pty bash -i
-
-# 2) 이미지 import -> .sqsh 파일 생성
+# 1) 이미지 import -> .sqsh 파일 생성
 mkdir -p ~/images && cd ~/images
 enroot import -o pytorch.sqsh docker://nvcr.io#nvidia/pytorch:<태그>
 
-# 3) (선택) Enroot로 직접 실행
+# 2) (선택) 열어서 확인
 enroot create --name myctr pytorch.sqsh
-enroot start --rw --mount $HOME:$HOME myctr python train.py
+enroot start myctr python -c "import torch; print(torch.__version__)"
 ```
 
 이후에는 Pyxis에서 그 파일을 바로 씁니다.

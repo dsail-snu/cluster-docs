@@ -38,3 +38,19 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # Before a push, what CI checks of the pushed range (.github/workflows/docs.yml): the
+      # tests, the generated blocks, and a notice for every policy change since what the
+      # remote has (2026-12-10: a policy edit reached main and failed the site's build).
+      - id: ci-before-push
+        name: what CI checks, before the push
+        # Git's own variables (GIT_DIR, ...) go first: the tests make repositories of
+        # their own, which a hook's environment would point back at this one.
+        entry: >-
+          sh -c 'unset $(git rev-parse --local-env-vars);
+          uv run python -m unittest discover -s tests -q &&
+          uv run python scripts/site_blocks.py --check &&
+          uv run python scripts/notices.py check "${PRE_COMMIT_FROM_REF:-}"'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

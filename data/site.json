@@ -1222,6 +1222,7 @@
     "kill_wait_seconds": 120,
     "max_time_seconds": 604800,
     "preempt_grace_seconds": 120,
+    "preempt_user_signal": false,
     "sigkill_after_seconds": 240
   },
   "storage": {

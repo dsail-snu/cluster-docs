@@ -4,8 +4,6 @@
 **Lmod**(환경 모듈)를 쓰며, 공용 소프트웨어는 `/sw`에 설치되어 모든
 노드에서 똑같이 보입니다.
 
----
-
 ## 환경 모듈이란
 
 `module load`로 특정 소프트웨어와 버전을 **현재 셸 환경에 추가**하고, `module unload`로
@@ -34,8 +32,6 @@ module show cuda/<버전>      # 이 모듈이 어떤 환경 변수를 바꾸는
 !!! note
     모듈은 **셸 세션 단위**입니다. 배치 잡에서 쓰려면 **스크립트 안에서** `module load`를
     호출하세요. ([배치 잡에서 환경 활성화](#배치-잡에서-환경-활성화))
-
----
 
 ## CUDA 버전 고르기
 
@@ -67,8 +63,6 @@ nvcc --version               # 로드된 버전 확인
     로그인 노드나 SSH 세션에서는 GPU가 보이지 않을 수 있습니다. GPU는 잡 안에서 확인하세요.
     ([첫 잡 제출](../start/first-job.md))
 
----
-
 ## Python 환경 (uv)
 
 Python 환경은 **[uv](https://docs.astral.sh/uv/)를 권장합니다.** 환경은 프로젝트 디렉터리 안에 생기고,
@@ -98,8 +92,6 @@ uv run python train.py        # 프로젝트 환경으로 실행 (활성화가 �
 | 이미 conda 환경이 있다 | 그대로 써도 됩니다. 새 프로젝트부터 uv로 옮기는 것을 권장합니다 |
 | `pip`나 `virtualenv` 명령을 쓰고 싶다 | 시스템 `pip`와 `virtualenv`는 제공하지 않습니다. uv 환경에서는 `uv add`나 `uv pip install`을 쓰고, `python3 -m venv`로 만든 환경에서는 그 안의 `pip`를 씁니다 |
 
----
-
 ## 배치 잡에서 환경 활성화
 
 ```bash
@@ -125,8 +117,6 @@ uv run python train.py
 
 더 많은 예제는 [잡 레시피](job-recipes.md#실행-환경-준비)를 보세요.
 
----
-
 ## 공용 소프트웨어 (`/sw`)
 
 `/sw`에는 보통 이런 것들이 들어 있습니다.
@@ -142,8 +132,6 @@ uv run python train.py
   `module load`로 씁니다.
 - 나만 쓸 소프트웨어는 홈에 설치하고, 원하면 개인 모듈 파일을 만들어 `module use ~/modulefiles`로
   추가할 수 있습니다.
-
----
 
 ## 더 읽기
 

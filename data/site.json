@@ -965,7 +965,7 @@
       "repeat_hours": 1.0,
       "title": "공유 스토리지 I/O 과다 점유",
       "values": {
-        "io_cancel_spared_share": 0.066,
+        "io_cancel_spared_share": 0.06,
         "io_kept_editor_dirs": [
           "~/.vscode-server",
           "~/.vscode-server-insiders"
@@ -996,7 +996,7 @@
         "slurm_usage_report_io_cancel_window_hours": 3,
         "slurm_usage_report_io_end_processes": "report",
         "slurm_usage_report_io_minutes": 15,
-        "slurm_usage_report_io_share": 0.33,
+        "slurm_usage_report_io_share": 0.3,
         "slurm_usage_report_io_slow_nodes": 3
       }
     },
@@ -1214,7 +1214,8 @@
       "files",
       "jobs",
       "clusters"
-    ]
+    ],
+    "portal_login": "slack"
   },
   "slurm": {
     "kill_wait_seconds": 120,

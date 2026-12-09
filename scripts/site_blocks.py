@@ -46,7 +46,8 @@ Generators:
                   queued-jobs, io-heavy (the share while the storage is slow, the time
                   added up, the DM and the cancel), outbound-ssh, and the forbidden ones
                   (below); a rule the cluster does not run says so, or nothing
-  rule:io-heavy:share, :nodes, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead
+  rule:io-heavy:share, :nodes, :over, :slow, :mean, :spared, :window, :notice, :cancel, :lead,
+                  :targets
                   one figure of the I/O rule as a notice lists it: 25%, 3대, 15분, 0.1초, 5분, 5%,
                   3시간, 30분, 1시간, 30분
   rule:gpu-idle:told, :cancel, :warn
@@ -331,7 +332,8 @@ def io_figures(data):
     long that response time is averaged) and spared (the share under which a job or a
     process is never cancelled); with a cancel the window the time is added up over, the
     time that sends the DM (the cancel's warning step), the cancel's, and the least time
-    between the two (lead); without one, notice is the minutes that tell."""
+    between the two (lead) and what it cancels (targets: the jobs, the login node's
+    processes, as each switch is on enforce); without one, notice is the minutes that tell."""
     v = rule(data, "io-heavy")["values"]
     out = {"share": _percent(v["slurm_usage_report_io_share"]), "nodes": f"{v.get('slurm_usage_report_io_slow_nodes', 1)}대"}
     for name, key in (("over", "io_over_minutes"), ("mean", "io_slow_minutes")):
@@ -346,6 +348,12 @@ def io_figures(data):
     if after:
         out.update(window=_hours(v["slurm_usage_report_io_cancel_window_hours"]), notice=_hours(after - warn),
                    cancel=_hours(after), lead=_hours(warn))  # fmt: skip
+        # A switch on report lists without ending anything: not said as cancelled.
+        ended = [name for key, name in (("slurm_usage_report_io_cancel_jobs", "잡"),
+                                        ("slurm_usage_report_io_end_processes", "로그인 노드 프로세스"))
+                 if v.get(key, "enforce") == "enforce"]  # fmt: skip
+        if ended:
+            out["targets"] = "내 " + "과 ".join(ended)
     else:
         out["notice"] = _hours(v["slurm_usage_report_io_minutes"] / 60)
     return out
@@ -365,12 +373,12 @@ def io_rule(data):
     slow = f"**{f['slow']}**보다 느린" if "slow" in f else "느린"
     head = (f"**I/O 점유율**은 {mounts} 디스크를 쓴 시간 가운데 내 잡과 로그인 노드 프로세스가 차지한 비율입니다. "
             f"{over}점유율이 **{f['share']} 이상**이고 {mounts} 응답이 {slow} 컴퓨팅 노드가 **{f['nodes']} 이상**이면 **과다 점유**입니다.")
-    if "cancel" not in f:
+    if "targets" not in f:  # no cancel, or each of its switches on report
         return f"{head} 과다 점유가 **{f['notice']}** 이어지면 DM으로 알려 드립니다.\n"
     return (f"{head} 과다 점유 시간은 최근 **{f['window']}**을 합산합니다.\n\n"
             f"- 누적 **{f['notice']}**: DM으로 알려 드립니다.\n"
-            f"- 누적 **{f['cancel']}**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 {f['share']} 미만이 될 때까지 자동으로 취소합니다. "
-            "로그인 셸과 `tmux`처럼 접속을 유지하는 프로세스는 제외합니다.\n")
+            f"- 누적 **{f['cancel']}**: {f['targets']} 가운데 점유율이 큰 것부터, 내 점유율이 {f['share']} 미만이 될 때까지 자동으로 취소합니다."
+            + (" 로그인 셸과 `tmux`처럼 접속을 유지하는 프로세스는 제외합니다." if "프로세스" in f["targets"] else "") + "\n")
 
 
 SSH_UNITS = {"second": "1초", "minute": "1분", "hour": "1시간"}
@@ -565,8 +573,19 @@ def portal(data):
     if svc["overview"]:
         lines.append(f"**{svc['overview']}**: 노드와 파티션의 구성을 한눈에 봅니다.")
     lines += [f"**{title}**: 모니터링 대시보드입니다." for title in svc["menu"]]
-    head = f"웹 포털에 클러스터 계정으로 로그인하면 상단 메뉴에서 다음을 쓰실 수 있습니다. {PORTAL_ADDRESS}\n\n"
+    head = f"웹 포털에 {portal_login(svc)} 로그인하면 상단 메뉴에서 다음을 쓰실 수 있습니다. {PORTAL_ADDRESS}\n\n"
     return head + "".join(f"- {line}\n" for line in lines)
+
+
+# How people sign in to the portal (site.json services.portal_login, the site's
+# open_ondemand_login), as the pages say it.
+PORTAL_LOGIN = {"slack": "Slack 계정으로", "ldap": "클러스터 계정으로"}
+
+
+def portal_login(svc):
+    """How people sign in to the portal: "Slack 계정으로", or the cluster account's
+    password (a site.json from before portal_login)."""
+    return PORTAL_LOGIN[svc.get("portal_login") or "ldap"]
 
 
 def dashboards(data):
@@ -590,7 +609,7 @@ def service(data, name):
         return "한눈에 보는 개요는 `sq`의 첫 줄에 있습니다.\n"
     if name == "dashboard":
         if svc["dashboard"] and svc["portal"] and svc["menu"]:
-            return (f"대시보드는 웹 포털에 클러스터 계정으로 로그인한 뒤 상단 메뉴의 **{svc['menu'][0]}**에서 "
+            return (f"대시보드는 웹 포털에 {portal_login(svc)} 로그인한 뒤 상단 메뉴의 **{svc['menu'][0]}**에서 "
                     f"여실 수 있습니다. {PORTAL_ADDRESS}\n")
         if svc["dashboard"]:
             return "대시보드 주소는 관리자에게 문의해 주세요.\n"

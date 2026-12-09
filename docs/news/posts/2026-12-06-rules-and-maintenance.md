@@ -9,9 +9,9 @@ pin_until: 2027-02-04
 
 - **<!-- BEGIN GENERATED: day:rules_from -->2026-12-06(일)<!-- END GENERATED: day:rules_from -->부터**
   - <!-- BEGIN GENERATED: rule:io-heavy:title -->공유 스토리지 I/O 과다 점유<!-- END GENERATED: rule:io-heavy:title -->: 자동 취소
-    - 과다 점유: 내 `/home` I/O 점유율 <!-- BEGIN GENERATED: rule:io-heavy:share -->33%<!-- END GENERATED: rule:io-heavy:share --> 이상(최근 <!-- BEGIN GENERATED: rule:io-heavy:over -->15분<!-- END GENERATED: rule:io-heavy:over --> 평균)이고, `/home` 응답 시간이 <!-- BEGIN GENERATED: rule:io-heavy:slow -->0.1초<!-- END GENERATED: rule:io-heavy:slow -->를 넘는 컴퓨팅 노드 <!-- BEGIN GENERATED: rule:io-heavy:nodes -->3대<!-- END GENERATED: rule:io-heavy:nodes --> 이상인 상태
+    - 과다 점유: 내 `/home` I/O 점유율 <!-- BEGIN GENERATED: rule:io-heavy:share -->30%<!-- END GENERATED: rule:io-heavy:share --> 이상(최근 <!-- BEGIN GENERATED: rule:io-heavy:over -->15분<!-- END GENERATED: rule:io-heavy:over --> 평균)이고, `/home` 응답 시간이 <!-- BEGIN GENERATED: rule:io-heavy:slow -->0.1초<!-- END GENERATED: rule:io-heavy:slow -->를 넘는 컴퓨팅 노드 <!-- BEGIN GENERATED: rule:io-heavy:nodes -->3대<!-- END GENERATED: rule:io-heavy:nodes --> 이상인 상태
     - 누적 <!-- BEGIN GENERATED: rule:io-heavy:notice -->30분<!-- END GENERATED: rule:io-heavy:notice -->: DM 알림
-    - 누적 <!-- BEGIN GENERATED: rule:io-heavy:cancel -->1시간<!-- END GENERATED: rule:io-heavy:cancel -->: 자동 취소. 내 잡과 로그인 노드 프로세스 중 `/home` I/O 점유율이 큰 것부터, 내 점유율이 <!-- BEGIN GENERATED: rule:io-heavy:share -->33%<!-- END GENERATED: rule:io-heavy:share --> 미만이 될 때까지
+    - 누적 <!-- BEGIN GENERATED: rule:io-heavy:cancel -->1시간<!-- END GENERATED: rule:io-heavy:cancel -->: 자동 취소. <!-- BEGIN GENERATED: rule:io-heavy:targets -->내 잡<!-- END GENERATED: rule:io-heavy:targets --> 가운데 `/home` I/O 점유율이 큰 것부터, 내 점유율이 <!-- BEGIN GENERATED: rule:io-heavy:share -->30%<!-- END GENERATED: rule:io-heavy:share --> 미만이 될 때까지
     - 누적: 최근 <!-- BEGIN GENERATED: rule:io-heavy:window -->3시간<!-- END GENERATED: rule:io-heavy:window --> 안의 과다 점유 시간 합
     - 내 점유율과 누적 시간: <!-- BEGIN GENERATED: command:usage:io -->`usage io`<!-- END GENERATED: command:usage:io -->
   - <!-- BEGIN GENERATED: rule:gpu-outside-job:title -->Slurm 잡 밖 GPU 프로세스<!-- END GENERATED: rule:gpu-outside-job:title -->: <!-- BEGIN GENERATED: rule:gpu-outside-job:forbids -->금지<!-- END GENERATED: rule:gpu-outside-job:forbids -->

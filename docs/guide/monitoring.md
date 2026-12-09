@@ -114,7 +114,7 @@ htop                    # CPU, 메모리
 클러스터와 내 잡의 상태를 브라우저에서 늘 볼 수 있습니다. 잡을 내기 전에 지금 얼마나 바쁜지 가늠하거나,
 내 잡이 실행 중인 노드의 GPU와 CPU, 메모리를 확인할 때 쓰세요.
 
-<!-- BEGIN GENERATED: service:dashboard -->대시보드는 웹 포털에 클러스터 계정으로 로그인한 뒤 상단 메뉴의 **Grafana**에서 여실 수 있습니다. 포털 주소는 계정을 받을 때 함께 알려 드립니다.<!-- END GENERATED: service:dashboard -->
+<!-- BEGIN GENERATED: service:dashboard -->대시보드는 웹 포털에 Slack 계정으로 로그인한 뒤 상단 메뉴의 **Grafana**에서 여실 수 있습니다. 포털 주소는 계정을 받을 때 함께 알려 드립니다.<!-- END GENERATED: service:dashboard -->
 
 <!-- BEGIN GENERATED: service:dashboards -->
 - **GPU / Nodes**: GPU 노드 한 대의 GPU(사용률, 메모리, 온도, 전력)와 CPU, 메모리, 디스크, 네트워크. 위쪽의 **hostname**에서 노드를 고릅니다.

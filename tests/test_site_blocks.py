@@ -121,7 +121,7 @@ class Blocks(unittest.TestCase):
         on = site_blocks.body(DATA, "rule:io-heavy")
         for part in ("`/home` 디스크를 쓴 시간 가운데", "최근 15분 평균 점유율이 **25% 이상**",
                      "응답이 **0.1초**보다 느린 컴퓨팅 노드가 **1대 이상**이면 **과다 점유**", "최근 **3시간**을 합산",
-                     "누적 **30분**: DM으로", "누적 **1시간**: 점유율이 큰 잡과 프로세스부터, 내 점유율이 25% 미만",
+                     "누적 **30분**: DM으로", "누적 **1시간**: 내 잡과 로그인 노드 프로세스 가운데 점유율이 큰 것부터, 내 점유율이 25% 미만",
                      "로그인 셸과 `tmux`처럼"):  # fmt: skip
             self.assertIn(part, on)
         figures = ("share", "nodes", "over", "slow", "mean", "spared", "window", "notice", "cancel", "lead")
@@ -133,6 +133,15 @@ class Blocks(unittest.TestCase):
         self.assertIn("과다 점유가 **15분** 이어지면 DM으로", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("취소", site_blocks.body(off, "rule:io-heavy"))
         self.assertNotIn("누적", site_blocks.body(off, "rule:io-heavy"))
+        # Owner 2026-12-09: the page said login processes were cancelled while their switch
+        # was on report; each switch says what is cancelled, none on report names it.
+        jobs = self.ruled("io-heavy", slurm_usage_report_io_end_processes="report")
+        self.assertIn("**1시간**: 내 잡 가운데", site_blocks.body(jobs, "rule:io-heavy"))
+        self.assertNotIn("tmux", site_blocks.body(jobs, "rule:io-heavy"))
+        self.assertEqual(site_blocks.body(jobs, "rule:io-heavy:targets"), "내 잡\n")
+        neither = self.ruled("io-heavy", slurm_usage_report_io_end_processes="report",
+                             slurm_usage_report_io_cancel_jobs="report")  # fmt: skip
+        self.assertNotIn("취소", site_blocks.body(neither, "rule:io-heavy"))
         with self.assertRaises(SystemExit):
             site_blocks.body(off, "rule:io-heavy:cancel")
         self.assertIn("알리거나 제한하지 않습니다", site_blocks.body(self.ruled("io-heavy", active=False), "rule:io-heavy"))
@@ -245,6 +254,10 @@ class Blocks(unittest.TestCase):
         self.assertNotIn("apps", text.lower(), "a group the role gives no app is not shown")
         self.assertNotRegex(text, r"https?://")
         self.assertIn("운영하지 않습니다", site_blocks.portal(dict(DATA, services={**svc, "portal": False})))
+        # 2026-12-09: the pages said "클러스터 계정으로" after the portal moved to Slack.
+        self.assertIn("클러스터 계정으로", text, "a site.json without portal_login: the server password")
+        slack = site_blocks.portal(dict(DATA, services={**svc, "portal_login": "slack"}))
+        self.assertIn("Slack 계정으로 로그인", slack)
 
     def test_every_dashboard_the_cluster_ships_has_its_line(self):
         site = __import__("json").loads((Path(__file__).resolve().parents[1] / "data" / "site.json").read_text())

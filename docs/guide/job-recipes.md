@@ -19,8 +19,6 @@
 [배열 잡](#배열-잡), [의존성](#잡-의존성), [체크포인트와 재시작](#체크포인트와-재시작),
 [컨테이너](#컨테이너-잡), [서버형 잡](#서버형-잡-vllm-등), [환경 준비](#실행-환경-준비)
 
----
-
 ## 단일 GPU 배치
 
 가장 흔한 형태입니다.
@@ -48,8 +46,6 @@ mkdir -p logs && sbatch train.sbatch
 !!! tip "`--time`은 적는 편이 유리합니다"
     생략하면 QoS의 최대 실행 시간이 적용됩니다. 필요한 만큼 적으면 backfill 덕분에
     더 빨리 시작될 수 있습니다. 최대 실행 시간은 `qos`로 확인하세요.
-
----
 
 ## 단일 노드 멀티 GPU (DDP)
 
@@ -102,8 +98,6 @@ srun torchrun --nnodes="$SLURM_NNODES" --nproc_per_node="$SLURM_GPUS_ON_NODE" \
     train_ddp.py
 ```
 
----
-
 ## CPU 전용 잡
 
 GPU가 필요 없는 전처리, 분석 등입니다. **GPU 옵션을 빼면** CPU 잡으로 분류됩니다.
@@ -121,8 +115,6 @@ set -euo pipefail
 echo "Allocated CPUs: $SLURM_CPUS_PER_TASK on $(hostname)"
 python preprocess.py --workers "$SLURM_CPUS_PER_TASK"
 ```
-
----
 
 ## 디버그 인터랙티브
 
@@ -168,8 +160,6 @@ htop; nvidia-smi; nvtop                         # 상태 확인
 자원을 새로 잡지 않고 기존 잡 안으로 들어가므로, GPU 점유 세션 규칙이 적용되지 않습니다.
 자세한 모니터링은 [모니터링](monitoring.md)을 보세요.
 
----
-
 ## 원격 Jupyter 노트북
 
 Jupyter도 **GPU를 점유하는 세션**입니다. `<팀 QoS>`로 실행하고, 다 쓰면
@@ -198,8 +188,6 @@ jupyter lab --no-browser --ip=0.0.0.0 --port=${PORT}
     같은 노드에서 다른 사람이 같은 포트를 쓰고 있으면 Jupyter가 다른 포트로 뜹니다.
     로그에 찍힌 실제 포트로 터널을 여세요.
 
----
-
 ## 배열 잡
 
 같은 스크립트를 인자만 바꿔 여러 번 돌릴 때(하이퍼파라미터 스윕 등) 씁니다.
@@ -223,8 +211,6 @@ python train.py --lr "$LR"
 !!! tip
     `%4`처럼 **동시 실행 수를 제한**해 주세요(권장). 그래야 다른 사람이 쓸 GPU가 남습니다.
 
----
-
 ## 잡 의존성
 
 앞 잡이 끝난 뒤에 다음 잡을 시작하게 묶습니다. 전처리 -> 학습 -> 평가 같은 파이프라인에 씁니다.
@@ -246,8 +232,6 @@ sbatch --dependency=afterok:$TRAIN eval.sbatch
 - 여러 잡을 기다리려면 `afterok:<JOBID1>:<JOBID2>` 처럼 콜론으로 잇습니다.
 - 앞 잡이 실패해 조건을 영영 만족할 수 없으면 뒤 잡은 `DependencyNeverSatisfied`로 대기에
   남습니다. `scancel`로 지우세요.
-
----
 
 ## 체크포인트와 재시작
 
@@ -313,8 +297,6 @@ wait "$PID"
     신호를 받아 처리할 수 있습니다. `--signal`은 시간 만료에만 오고 선점에는 오지 않습니다.
     체크포인트 저장 위치는 [스토리지](storage.md#체크포인트-선점-대비)를 참고하세요.
 
----
-
 ## 컨테이너 잡
 
 Docker/NGC 이미지를 Slurm 잡에서 바로 실행합니다. 자세한 내용은 [컨테이너](containers.md)를 보세요.
@@ -341,8 +323,6 @@ srun --container-image=nvcr.io#nvidia/pytorch:<태그> \
      python train.py
 ```
 
----
-
 ## 서버형 잡 (vLLM 등)
 
 !!! warning "요청을 기다리는 서버도 GPU 점유입니다"
@@ -365,8 +345,6 @@ vllm serve <모델> --port ${PORT}
 
 요청을 처리한 뒤 **스스로 자원을 반납**하는 자동화 파이프라인으로 설계했다면 일반 잡으로
 제출해도 됩니다.
-
----
 
 ## 실행 환경 준비
 
@@ -414,8 +392,6 @@ python train.py
 - 가상환경의 Python은 만들 때 쓴 인터프리터를 가리킵니다. `uv python install`로 홈에 받은 Python이면, 홈은 모든 노드에서 같으므로 그대로 동작합니다.
 - 컨테이너 이미지(`.sqsh`, 파일 하나)도 같은 효과입니다. -> [컨테이너 잡](#컨테이너-잡)
 
----
-
 <!-- BEGIN GENERATED: threads:section -->
 ## CPU 스레드 수와 빌드 병렬 수
 
@@ -447,8 +423,6 @@ python train.py
 | `UV_CONCURRENT_BUILDS` | 빌드 병렬 수 | CPU 수 |
 | `MAKEFLAGS` | 빌드 병렬 수 | `-j` + CPU 수 |
 <!-- END GENERATED: threads:section -->
-
----
 
 ## 자주 쓰는 `#SBATCH` 옵션
 

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주소가 바뀌었습니다</title>
+<meta name="robots" content="noindex">
+<script>
+  // /cluster-docs/<page> -> /dsail-cluster-docs/<page>, the query and anchor kept
+  var rest = location.pathname.replace(/^\/cluster-docs(\/|$)/, "/");
+  location.replace("/dsail-cluster-docs" + rest + location.search + location.hash);
+</script>
+<link rel="canonical" href="/dsail-cluster-docs/">
+</head>
+<body>
+<p>문서 사이트 주소가 바뀌었습니다: <a href="/dsail-cluster-docs/">/dsail-cluster-docs/</a></p>
+</body>
+</html>

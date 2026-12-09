@@ -125,7 +125,7 @@ sacct -D -j <JOBID> --format=JobID,State,Reason,Elapsed   # PREEMPTED 이면 선
 qos                                                     # 무엇이 내 QoS를 선점하는지
 ```
 
-- 선점되면 `SIGTERM`이 가고 짧은 유예 시간 뒤 종료됩니다. `trap '...' TERM`으로 그 사이에 체크포인트를 남기세요.
+- 선점되면 짧은 유예 시간 뒤 종료됩니다. <!-- BEGIN GENERATED: slurm:preempt_signal:now -->잡의 모든 프로세스에 곧바로 **SIGTERM**이 옵니다.<!-- END GENERATED: slurm:preempt_signal:now --> `trap`으로 그 신호를 받아 그 사이에 체크포인트를 남기세요.
   `--signal`로 정한 신호는 시간 제한이 다가올 때만 오고, 선점될 때는 오지 않습니다. -> [선점](../reference/slurm.md#선점), [체크포인트](storage.md#체크포인트-선점-대비)
 - 인터랙티브 잡(`srun --pty`)은 다시 큐로 돌아가지 않고 **그냥 취소**됩니다.
 

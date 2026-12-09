@@ -275,7 +275,7 @@ QoS마다 무엇을 선점하고(`PREEMPTS`) 무엇에 선점되는지(`PREEMPTE
 
 ### 선점되면 일어나는 일
 
-1. 잡의 모든 프로세스에 곧바로 **SIGTERM** 이 옵니다. 막 시작한 잡도 선점될 수 있습니다.
+1. <!-- BEGIN GENERATED: slurm:preempt_signal:now -->잡의 모든 프로세스에 곧바로 **SIGTERM**이 옵니다.<!-- END GENERATED: slurm:preempt_signal:now --> 막 시작한 잡도 선점될 수 있습니다.
 2. 유예 시간(`GraceTime`) 동안 잡은 계속 실행될 수 있습니다. 이 클러스터에서는 <!-- BEGIN GENERATED: slurm:preempt_grace_seconds -->120<!-- END GENERATED: slurm:preempt_grace_seconds -->초입니다.
 3. 유예가 끝나면 Slurm이 잡을 끝내고, 그래도 남은 프로세스는 `KillWait` 뒤 **SIGKILL** 로 종료됩니다. 선점부터 SIGKILL까지 최대 <!-- BEGIN GENERATED: slurm:sigkill_after_seconds -->240<!-- END GENERATED: slurm:sigkill_after_seconds -->초입니다.
 4. 배치 잡은 **requeue** 됩니다. 큐로 돌아가 다시 실행되고, 체크포인트가 있으면 거기서 이어 갑니다.

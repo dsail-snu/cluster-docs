@@ -49,6 +49,19 @@ DATA = {
 
 
 class Blocks(unittest.TestCase):
+    def test_what_a_preempted_job_gets_follows_slurm_conf(self):
+        """Owner 2026-12-10: PreemptParameters=send_user_signal. The pages said by hand that
+        --signal never comes at a preemption; each form follows site.json."""
+        for on in (True, False):
+            data = {"slurm": {"preempt_user_signal": on}}
+            for form in site_blocks.PREEMPT_SIGNAL:
+                with self.subTest(on=on, form=form):
+                    got = site_blocks.body(data, f"slurm:preempt_signal:{form}")
+                    self.assertEqual(got, site_blocks.PREEMPT_SIGNAL[form][on] + "\n")
+            self.assertEqual("--signal" in site_blocks.body(data, "slurm:preempt_signal:now"), on)
+        with self.assertRaises(SystemExit):
+            site_blocks.body({"slurm": {}}, "slurm:preempt_signal:other")
+
     def test_a_slurm_time_as_a_span(self):
         """Owner 2026-12-10: a job without --time gets one day; the pages state the
         partitions' limits from site.json instead of a hand-written "QoS's longest"."""

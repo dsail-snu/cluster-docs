@@ -111,6 +111,9 @@ Generators:
   slurm:FIELD     one value of site.json slurm
   slurm:FIELD:span
                   a slurm FIELD of seconds as the pages say a span: 하루, 7일
+  slurm:preempt_signal:now|signal|cell
+                  what a preempted job gets at once (site.json slurm.preempt_user_signal),
+                  as a sentence on the preemption, a sentence on --signal, a table cell
   reports:NAME    when the status channel's report NAME runs (site.json reports), as
                   the channels' guides say it (scripts/channels.py when): 매일 09:00
 
@@ -419,6 +422,31 @@ def _span(seconds):
     if days and not rest:
         return "하루" if days == 1 else f"{days}일"
     return _hours(seconds / 3600)
+
+
+# What a preempted job gets at once, as slurm.conf says (site.json
+# slurm.preempt_user_signal, PreemptParameters=send_user_signal): each form a page uses.
+PREEMPT_SIGNAL = {
+    "now": {
+        True: "잡에 곧바로 `--signal`로 정한 신호가 옵니다. 정하지 않았으면 모든 프로세스에 **SIGTERM**이 옵니다.",
+        False: "잡의 모든 프로세스에 곧바로 **SIGTERM**이 옵니다.",
+    },
+    "signal": {
+        True: "`--signal`로 정한 신호는 시간 만료가 다가올 때와 선점될 때 모두 옵니다. 선점 때는 `SIGTERM` 대신 그 신호가 곧바로 옵니다.",
+        False: "`--signal`로 정한 신호는 시간 만료가 다가올 때만 오고, 선점될 때는 오지 않습니다.",
+    },
+    "cell": {
+        True: "곧바로 `--signal`로 정한 신호(없으면 `SIGTERM`), 유예 시간 뒤 종료",
+        False: "곧바로 `SIGTERM`, 유예 시간 뒤 종료",
+    },
+}
+
+
+def preempt_signal(data, form):
+    """FORM of what a preempted job gets at once (PREEMPT_SIGNAL)."""
+    if form not in PREEMPT_SIGNAL:
+        raise SystemExit(f"unknown generated block: slurm:preempt_signal:{form}")
+    return PREEMPT_SIGNAL[form][bool(data["slurm"].get("preempt_user_signal"))] + "\n"
 
 
 def admins_after(entry):
@@ -961,6 +989,8 @@ def body(data, name):
         if edge and edge not in ("start", "end"):
             raise SystemExit(f"unknown generated block: {name}")
         return f"{moment(data['windows'][name][edge]) if edge else window(data['windows'][name])}\n"
+    if name.startswith("slurm:preempt_signal:"):
+        return preempt_signal(data, name.removeprefix("slurm:preempt_signal:"))
     if kind == "slurm":
         field, _, form = arg.partition(":")
         if form not in ("", "span"):

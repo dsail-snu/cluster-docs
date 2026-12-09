@@ -83,7 +83,7 @@ df -h /home /scratch          # 공간 전체의 용량과 마운트 확인
 trap 'touch /scratch/$USER/ckpt.request' TERM
 ```
 
-`--signal=B:USR1@<초>`로 정한 신호는 **시간 제한**이 다가올 때만 오고, 선점될 때는 오지 않습니다. 둘 다 대비하려면
+<!-- BEGIN GENERATED: slurm:preempt_signal:signal -->`--signal`로 정한 신호는 시간 만료가 다가올 때만 오고, 선점될 때는 오지 않습니다.<!-- END GENERATED: slurm:preempt_signal:signal --> 둘 다 대비하려면
 `trap '...' USR1 TERM` 처럼 두 신호를 모두 받으세요. 막 시작한 잡도 선점될 수 있으니 첫 체크포인트는
 일찍 저장하세요. -> [선점](../reference/slurm.md#선점)
 

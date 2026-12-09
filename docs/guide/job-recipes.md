@@ -241,7 +241,7 @@ sbatch --dependency=afterok:$TRAIN eval.sbatch
 
 | 상황 | 받는 신호 | 다시 큐로 |
 |---|---|---|
-| 선점 | 곧바로 `SIGTERM`, 유예 시간 뒤 종료 (아래 값) | `--requeue`면 Slurm이 자동으로 |
+| 선점 | <!-- BEGIN GENERATED: slurm:preempt_signal:cell -->곧바로 `SIGTERM`, 유예 시간 뒤 종료<!-- END GENERATED: slurm:preempt_signal:cell --> (아래 값) | `--requeue`면 Slurm이 자동으로 |
 | 시간 만료 직전 | `--signal`로 지정한 신호 (아래는 `USR1`) | 스크립트가 직접 `scontrol requeue` |
 
 주기적으로 체크포인트를 저장하고, 시작할 때 마지막 체크포인트에서
@@ -261,14 +261,15 @@ set -euo pipefail
 CKPT_DIR=/scratch/$USER/checkpoints/$SLURM_JOB_NAME
 mkdir -p "$CKPT_DIR"
 
-# 시간 만료 직전: 학습 프로세스에 저장 신호를 보내고 스스로 다시 큐에 넣음
+# --signal의 USR1: 학습 프로세스에 저장 신호를 보내고 다시 큐에 넣음
+# (선점 중이면 Slurm이 이미 넣고 있으므로 requeue가 실패해도 괜찮음)
 on_usr1() {
     echo "USR1 received, saving and requeueing"
     kill -USR1 "$PID" 2>/dev/null || true
     wait "$PID" || true
-    scontrol requeue "$SLURM_JOB_ID"
+    scontrol requeue "$SLURM_JOB_ID" || true
 }
-# 선점: 학습 프로세스도 SIGTERM을 받으므로 저장이 끝나길 기다림 (재큐는 Slurm이 함)
+# SIGTERM: 학습 프로세스도 같이 받으므로 저장이 끝나길 기다림 (재큐는 Slurm이 함)
 on_term() {
     echo "TERM received (preempted), waiting for checkpoint"
     wait "$PID" || true
@@ -295,7 +296,7 @@ wait "$PID"
 
 !!! note
     `trap`이 동작하려면 학습 프로세스를 `&`로 띄우고 `wait`해야 합니다. 그래야 배치 셸이
-    신호를 받아 처리할 수 있습니다. `--signal`은 시간 만료에만 오고 선점에는 오지 않습니다.
+    신호를 받아 처리할 수 있습니다. <!-- BEGIN GENERATED: slurm:preempt_signal:signal -->`--signal`로 정한 신호는 시간 만료가 다가올 때만 오고, 선점될 때는 오지 않습니다.<!-- END GENERATED: slurm:preempt_signal:signal -->
     체크포인트 저장 위치는 [스토리지](storage.md#체크포인트-선점-대비)를 참고하세요.
 
 ## 컨테이너 잡

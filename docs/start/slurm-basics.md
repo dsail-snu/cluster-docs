@@ -104,7 +104,7 @@ exit                           # 끝나면 반드시 나가서 자원 반납
 #!/bin/bash
 #SBATCH --job-name=resnet            # 잡 이름
 #SBATCH --gres=gpu:<GPU 타입>:1       # GPU 타입:개수 (필수 명시)
-#SBATCH --time=04:00:00              # 최대 실행 시간. 안 적으면 QoS나 파티션의 상한이 적용됩니다
+#SBATCH --time=04:00:00              # 최대 실행 시간 (필요한 만큼만)
 #SBATCH --output=logs/%x-%j.out      # 표준 출력 로그 (%x=잡 이름, %j=JOBID)
 #SBATCH --error=logs/%x-%j.err       # 표준 오류 로그
 
@@ -132,7 +132,7 @@ tail -f logs/resnet-<JOBID>.out  # 로그 실시간 보기
 | `--job-name=NAME` | 잡 이름 (`squeue`에 표시) |
 | `--gres=gpu:<GPU 타입>:N` | GPU 타입과 개수. **항상 명시** |
 | `--output=` / `--error=` | 로그 파일. `%x`=잡 이름, `%j`=JOBID, `%N`=노드 이름 |
-| `--time=D-HH:MM:SS` | 최대 실행 시간. 필요한 만큼만 (짧을수록 빨리 시작). 상한은 `qos`로 확인 |
+| `--time=D-HH:MM:SS` | 최대 실행 시간. 필요한 만큼만 (짧을수록 빨리 시작). 안 적으면 <!-- BEGIN GENERATED: slurm:default_time_seconds:span -->하루<!-- END GENERATED: slurm:default_time_seconds:span -->, 상한은 `qos`로 확인 |
 | `--qos=NAME` | QoS. 생략하면 기본 QoS(선점될 수 있음). 내 것은 `qos`로 확인 |
 | `--array=0-9` | 배열 잡(같은 스크립트를 여러 번). -> [잡 레시피](../guide/job-recipes.md) |
 

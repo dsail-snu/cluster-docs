@@ -44,8 +44,9 @@ mkdir -p logs && sbatch train.sbatch
 ```
 
 !!! tip "`--time`은 적는 편이 유리합니다"
-    생략하면 QoS의 최대 실행 시간이 적용됩니다. 필요한 만큼 적으면 backfill 덕분에
-    더 빨리 시작될 수 있습니다. 최대 실행 시간은 `qos`로 확인하세요.
+    생략하면 실행 시간이 <!-- BEGIN GENERATED: slurm:default_time_seconds:span -->하루<!-- END GENERATED: slurm:default_time_seconds:span -->로 정해지고, 적으면 최대
+    <!-- BEGIN GENERATED: slurm:max_time_seconds:span -->7일<!-- END GENERATED: slurm:max_time_seconds:span -->까지 됩니다. 필요한 만큼 적으면 backfill 덕분에 더 빨리 시작될 수 있습니다.
+    QoS마다 따로 정한 상한은 `qos`로 확인하세요.
 
 ## 단일 노드 멀티 GPU (DDP)
 

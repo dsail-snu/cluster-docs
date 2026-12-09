@@ -49,6 +49,17 @@ DATA = {
 
 
 class Blocks(unittest.TestCase):
+    def test_a_slurm_time_as_a_span(self):
+        """Owner 2026-12-10: a job without --time gets one day; the pages state the
+        partitions' limits from site.json instead of a hand-written "QoS's longest"."""
+        data = {"slurm": {"default_time_seconds": 86400, "max_time_seconds": 604800, "kill_wait_seconds": 120}}
+        self.assertEqual(site_blocks.body(data, "slurm:default_time_seconds:span"), "하루\n")
+        self.assertEqual(site_blocks.body(data, "slurm:max_time_seconds:span"), "7일\n")
+        self.assertEqual(site_blocks.body(data, "slurm:kill_wait_seconds"), "120\n")
+        self.assertEqual(site_blocks.body(data, "slurm:kill_wait_seconds:span"), "2분\n")
+        with self.assertRaises(SystemExit):
+            site_blocks.body(data, "slurm:kill_wait_seconds:days")
+
     def test_a_block_is_filled_from_the_data(self):
         page = "x\n<!-- BEGIN GENERATED: options:tool -->\nold\n<!-- END GENERATED: options:tool -->\ny\n"
         out = site_blocks.fill(page, DATA)

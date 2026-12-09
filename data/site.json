@@ -1218,7 +1218,9 @@
     "portal_login": "slack"
   },
   "slurm": {
+    "default_time_seconds": 86400,
     "kill_wait_seconds": 120,
+    "max_time_seconds": 604800,
     "preempt_grace_seconds": 120,
     "sigkill_after_seconds": 240
   },

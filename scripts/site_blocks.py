@@ -109,6 +109,8 @@ Generators:
   commands:table  the cluster's own commands (sq, qos, ...) as a table, with their Korean
                   summaries (site.json commands)
   slurm:FIELD     one value of site.json slurm
+  slurm:FIELD:span
+                  a slurm FIELD of seconds as the pages say a span: 하루, 7일
   reports:NAME    when the status channel's report NAME runs (site.json reports), as
                   the channels' guides say it (scripts/channels.py when): 매일 09:00
 
@@ -412,7 +414,11 @@ def idle_criterion(data):
 
 
 def _span(seconds):
-    return "하루" if seconds == 86400 else _hours(seconds / 3600)
+    """SECONDS as the pages say a span: whole days in days (하루, 7일), else hours."""
+    days, rest = divmod(seconds, 86400)
+    if days and not rest:
+        return "하루" if days == 1 else f"{days}일"
+    return _hours(seconds / 3600)
 
 
 def admins_after(entry):
@@ -956,7 +962,11 @@ def body(data, name):
             raise SystemExit(f"unknown generated block: {name}")
         return f"{moment(data['windows'][name][edge]) if edge else window(data['windows'][name])}\n"
     if kind == "slurm":
-        return f"{data['slurm'][arg]}\n"
+        field, _, form = arg.partition(":")
+        if form not in ("", "span"):
+            raise SystemExit(f"unknown generated block: {name}")
+        value = data["slurm"][field]
+        return f"{_span(value) if form else value}\n"
     if name == "threads:section":
         return threads_section(data)
     if name == "env:table":
